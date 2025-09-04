@@ -1,0 +1,2049 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Universal Query API",
+    "description": "\n# Universal Query API v2.0\n\n**Universal Query API** 是一个强大的统一查询接口，支持多种数据库方言转换和复杂SQL构建。\n\n## 🚀 核心特性\n\n### 查询构建\n- **结构化查询模型**: 使用JSON结构描述复杂SQL查询\n- **支持复杂语法**: JOIN、子查询、CTE、窗口函数等高级特性  \n- **类型安全**: 基于Pydantic的强类型验证\n\n### 方言转换\n- **多数据库支持**: MySQL、ClickHouse、PostgreSQL、SQLite等\n- **智能转换**: 自动处理方言差异和函数映射\n- **语法适配**: 针对不同数据库优化生成的SQL\n\n### 执行模式\n1. **dryRun**: 生成SQL语句，不执行查询（推荐用于验证）\n2. **validate**: 验证查询有效性和语法正确性\n3. **execute**: 执行查询并返回结果（未来版本支持）\n\n## 📚 综合示例\n\n本API提供从简单到复杂的9个完整示例：\n\n1. **基本SELECT查询** - 最简单的查询示例\n2. **带WHERE条件的查询** - 包含多个条件和IN操作符\n3. **简单JOIN查询** - 两表内连接（使用新的简化JOIN格式）\n4. **多表JOIN查询** - 三表连接的复杂查询\n5. **聚合查询与HAVING** - GROUP BY和HAVING条件的统计查询\n6. **复杂嵌套条件组** - 深度嵌套的逻辑条件\n7. **简单CTE查询** - Common Table Expression基础用法\n8. **多个CTE的复杂查询** - 相互引用的多个CTE\n9. **终极复杂查询** - 综合所有功能的最复杂示例\n\n## 🔒 认证说明\n\n大部分API端点需要有效的API密钥。请在请求头中添加：\n\n```\nX-API-Key: your-api-key-here\n```\n\n测试端点 `/api/v1/query-no-auth` 不需要认证，可用于开发和测试。\n\n## 📊 支持的数据库方言\n\n| 数据库 | 方言标识 | 版本支持 | 特殊功能 |\n|--------|----------|----------|----------|\n| MySQL | `mysql` | 8.0+ | JSON函数、CTE |\n| ClickHouse | `clickhouse` | 21.0+ | 数组函数、物化视图 |\n| PostgreSQL | `postgresql` | 12.0+ | 高级SQL特性 |\n| SQLite | `sqlite` | 3.35+ | 轻量级部署 |\n\n## ⚡ 使用建议\n\n1. **开发阶段**: 使用 `dryRun` 模式验证SQL生成\n2. **测试阶段**: 使用 `validate` 模式检查语法\n3. **生产环境**: 合理设置超时时间和缓存TTL\n4. **性能优化**: 使用适当的 WHERE 条件和索引\n\n## 🛠️ 开发工具\n\n- **Swagger UI**: http://localhost:8001/docs - 交互式API文档\n- **ReDoc**: http://localhost:8001/redoc - 美观的文档展示\n- **健康检查**: http://localhost:8001/api/v1/health\n",
+    "contact": {
+      "name": "Universal Query API Team",
+      "url": "https://github.com/universalqueryapi/api",
+      "email": "support@universalqueryapi.com"
+    },
+    "license": {
+      "name": "MIT License",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    "version": "2.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8001",
+      "description": "Development server (当前测试环境)"
+    },
+    {
+      "url": "https://api.example.com",
+      "description": "Production server"
+    }
+  ],
+  "paths": {
+    "/api/v1/query": {
+      "post": {
+        "tags": [
+          "query"
+        ],
+        "summary": "Query Endpoint",
+        "description": "核心查询端点 - 支持dryRun、validate、execute模式",
+        "operationId": "query_endpoint_api_v1_query_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "BAD_REQUEST",
+                    "message": "请求参数不正确",
+                    "details": {
+                      "parameter": "query",
+                      "issue": "缺少必需的查询对象"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证失败",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "无效的API密钥",
+                    "details": {
+                      "authentication_type": "api_key"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "权限不足，无法执行该操作",
+                    "details": {
+                      "required_permission": "QUERY_EXECUTE"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据验证错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "validation_error",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "查询对象验证失败",
+                    "field": "query.select.fields",
+                    "details": {
+                      "type": "missing",
+                      "input": null
+                    }
+                  },
+                  "errors": [
+                    {
+                      "code": "VALIDATION_ERROR",
+                      "message": "select.fields不能为空",
+                      "field": "query.select.fields"
+                    }
+                  ],
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "validation_errors_count": 1
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "服务器内部错误，请稍后重试",
+                    "details": {
+                      "error_id": "err_987654321"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/query-no-auth": {
+      "post": {
+        "tags": [
+          "query"
+        ],
+        "summary": "Query No Auth",
+        "description": "无认证查询端点 - 用于测试和开发",
+        "operationId": "query_no_auth_api_v1_query_no_auth_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "BAD_REQUEST",
+                    "message": "请求参数不正确",
+                    "details": {
+                      "parameter": "query",
+                      "issue": "缺少必需的查询对象"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证失败",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "无效的API密钥",
+                    "details": {
+                      "authentication_type": "api_key"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "权限不足，无法执行该操作",
+                    "details": {
+                      "required_permission": "QUERY_EXECUTE"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据验证错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "validation_error",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "查询对象验证失败",
+                    "field": "query.select.fields",
+                    "details": {
+                      "type": "missing",
+                      "input": null
+                    }
+                  },
+                  "errors": [
+                    {
+                      "code": "VALIDATION_ERROR",
+                      "message": "select.fields不能为空",
+                      "field": "query.select.fields"
+                    }
+                  ],
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "validation_errors_count": 1
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "服务器内部错误，请稍后重试",
+                    "details": {
+                      "error_id": "err_987654321"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Health Check",
+        "description": "健康检查端点",
+        "operationId": "health_check_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "BAD_REQUEST",
+                    "message": "请求参数不正确",
+                    "details": {
+                      "parameter": "query",
+                      "issue": "缺少必需的查询对象"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证失败",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "无效的API密钥",
+                    "details": {
+                      "authentication_type": "api_key"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "权限不足，无法执行该操作",
+                    "details": {
+                      "required_permission": "QUERY_EXECUTE"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据验证错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "validation_error",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "查询对象验证失败",
+                    "field": "query.select.fields",
+                    "details": {
+                      "type": "missing",
+                      "input": null
+                    }
+                  },
+                  "errors": [
+                    {
+                      "code": "VALIDATION_ERROR",
+                      "message": "select.fields不能为空",
+                      "field": "query.select.fields"
+                    }
+                  ],
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "validation_errors_count": 1
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "服务器内部错误，请稍后重试",
+                    "details": {
+                      "error_id": "err_987654321"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "tags": [
+          "monitoring"
+        ],
+        "summary": "Get Stats",
+        "description": "获取API使用统计",
+        "operationId": "get_stats_api_v1_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "请求参数错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "BAD_REQUEST",
+                    "message": "请求参数不正确",
+                    "details": {
+                      "parameter": "query",
+                      "issue": "缺少必需的查询对象"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "认证失败",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "无效的API密钥",
+                    "details": {
+                      "authentication_type": "api_key"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "权限不足",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "FORBIDDEN",
+                    "message": "权限不足，无法执行该操作",
+                    "details": {
+                      "required_permission": "QUERY_EXECUTE"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "数据验证错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "validation_error",
+                  "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "查询对象验证失败",
+                    "field": "query.select.fields",
+                    "details": {
+                      "type": "missing",
+                      "input": null
+                    }
+                  },
+                  "errors": [
+                    {
+                      "code": "VALIDATION_ERROR",
+                      "message": "select.fields不能为空",
+                      "field": "query.select.fields"
+                    }
+                  ],
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "validation_errors_count": 1
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "服务器内部错误",
+            "content": {
+              "application/json": {
+                "example": {
+                  "request_id": "req_123456789",
+                  "status": "error",
+                  "error": {
+                    "code": "INTERNAL_SERVER_ERROR",
+                    "message": "服务器内部错误，请稍后重试",
+                    "details": {
+                      "error_id": "err_987654321"
+                    }
+                  },
+                  "metadata": {
+                    "api_version": "2.0.0",
+                    "timestamp": "2024-01-23T10:30:00Z"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "APIKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "API密钥认证。请在请求头中添加 X-API-Key 字段。"
+      },
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT Bearer令牌认证（未来支持）。"
+      }
+    },
+    "examples": {
+      "request_simple_select": {
+        "summary": "简单SELECT查询",
+        "description": "基础的SELECT查询，包含WHERE条件和排序",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "id"
+                },
+                {
+                  "field": "name",
+                  "alias": "user_name"
+                },
+                {
+                  "field": "email"
+                },
+                {
+                  "field": "created_at"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "where": {
+              "condition": {
+                "field": "u.active",
+                "operator": "EQ",
+                "value": true
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "u.name",
+                  "direction": "ASC"
+                }
+              ]
+            },
+            "limit": 10
+          },
+          "mode": "dryRun",
+          "target_dialect": "mysql",
+          "options": {
+            "optimize": true,
+            "validate_syntax": true
+          }
+        }
+      },
+      "request_complex_join": {
+        "summary": "复杂JOIN查询",
+        "description": "包含多个JOIN、GROUP BY和HAVING的复杂查询",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "u.name",
+                  "alias": "user_name"
+                },
+                {
+                  "field": "COUNT(o.id)",
+                  "alias": "order_count"
+                },
+                {
+                  "field": "SUM(o.amount)",
+                  "alias": "total_amount"
+                },
+                {
+                  "field": "AVG(o.amount)",
+                  "alias": "avg_amount"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "joins": [
+              {
+                "type": "LEFT",
+                "target": {
+                  "table": "orders",
+                  "alias": "o"
+                },
+                "on": {
+                  "field": "u.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "o.user_id"
+                  }
+                }
+              },
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "products",
+                  "alias": "p"
+                },
+                "on": {
+                  "field": "o.product_id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "p.id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "type": "AND",
+                "conditions": [
+                  {
+                    "field": "u.active",
+                    "operator": "EQ",
+                    "value": true
+                  },
+                  {
+                    "field": "o.created_at",
+                    "operator": "GTE",
+                    "value": "2024-01-01"
+                  }
+                ]
+              }
+            },
+            "group_by": {
+              "fields": [
+                "u.id",
+                "u.name"
+              ]
+            },
+            "having": {
+              "condition": {
+                "field": "COUNT(o.id)",
+                "operator": "GT",
+                "value": 5
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "total_amount",
+                  "direction": "DESC"
+                }
+              ]
+            },
+            "limit": 20
+          },
+          "mode": "dryRun",
+          "target_dialect": "clickhouse",
+          "source_dialect": "mysql",
+          "options": {
+            "optimize": true,
+            "preserve_formatting": true
+          }
+        }
+      },
+      "request_window_functions": {
+        "summary": "窗口函数查询",
+        "description": "使用窗口函数进行排名和分析的查询",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "department"
+                },
+                {
+                  "field": "employee_name"
+                },
+                {
+                  "field": "salary"
+                },
+                {
+                  "field": "RANK()",
+                  "alias": "salary_rank",
+                  "window": {
+                    "partition_by": [
+                      "department"
+                    ],
+                    "order_by": [
+                      {
+                        "field": "salary",
+                        "direction": "DESC"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "field": "AVG(salary)",
+                  "alias": "dept_avg_salary",
+                  "window": {
+                    "partition_by": [
+                      "department"
+                    ]
+                  }
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "employees",
+                "alias": "e"
+              }
+            },
+            "where": {
+              "condition": {
+                "field": "e.active",
+                "operator": "EQ",
+                "value": true
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "department",
+                  "direction": "ASC"
+                },
+                {
+                  "field": "salary_rank",
+                  "direction": "ASC"
+                }
+              ]
+            }
+          },
+          "mode": "dryRun",
+          "target_dialect": "postgresql"
+        }
+      },
+      "request_subquery_example": {
+        "summary": "子查询示例",
+        "description": "包含子查询的复杂查询",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "u.name"
+                },
+                {
+                  "field": "u.email"
+                },
+                {
+                  "field": "latest_order.order_date"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "joins": [
+              {
+                "type": "LEFT",
+                "target": {
+                  "subquery": {
+                    "select": {
+                      "fields": [
+                        {
+                          "field": "user_id"
+                        },
+                        {
+                          "field": "MAX(created_at)",
+                          "alias": "order_date"
+                        }
+                      ]
+                    },
+                    "from_clause": {
+                      "source": {
+                        "table": "orders"
+                      }
+                    },
+                    "group_by": {
+                      "fields": [
+                        "user_id"
+                      ]
+                    }
+                  },
+                  "alias": "latest_order"
+                },
+                "on": {
+                  "field": "u.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "latest_order.user_id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "field": "u.id",
+                "operator": "IN",
+                "value": {
+                  "subquery": {
+                    "select": {
+                      "fields": [
+                        {
+                          "field": "user_id"
+                        }
+                      ]
+                    },
+                    "from_clause": {
+                      "source": {
+                        "table": "orders"
+                      }
+                    },
+                    "where": {
+                      "condition": {
+                        "field": "amount",
+                        "operator": "GT",
+                        "value": 100
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "mode": "validate",
+          "target_dialect": "mysql"
+        }
+      },
+      "request_validation_example": {
+        "summary": "验证模式请求",
+        "description": "使用validate模式验证查询有效性",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "id"
+                },
+                {
+                  "field": "name"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users"
+              }
+            }
+          },
+          "mode": "validate",
+          "target_dialect": "standard",
+          "options": {
+            "strict_mode": true,
+            "check_table_existence": false
+          }
+        }
+      },
+      "request_comprehensive_example_1": {
+        "summary": "综合示例1：基本SELECT查询",
+        "description": "最简单的查询示例，选择用户基本信息",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "id"
+                },
+                {
+                  "field": "name"
+                },
+                {
+                  "field": "email"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_2": {
+        "summary": "综合示例2：带WHERE条件的查询",
+        "description": "包含多个WHERE条件和IN操作符的查询",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "id"
+                },
+                {
+                  "field": "name"
+                },
+                {
+                  "field": "status"
+                },
+                {
+                  "field": "created_at"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "where": {
+              "condition": {
+                "operator": "AND",
+                "conditions": [
+                  {
+                    "field": "u.status",
+                    "operator": "IN",
+                    "value": [
+                      "active",
+                      "pending"
+                    ]
+                  },
+                  {
+                    "field": "u.created_at",
+                    "operator": "GT",
+                    "value": "2024-01-01"
+                  }
+                ]
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "u.created_at",
+                  "direction": "DESC"
+                }
+              ]
+            },
+            "pagination": {
+              "limit": 20,
+              "offset": 0
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_3": {
+        "summary": "综合示例3：简单JOIN查询",
+        "description": "用户和订单的内连接查询（使用新的简化JOIN格式）",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "u.name",
+                  "alias": "user_name"
+                },
+                {
+                  "field": "o.id",
+                  "alias": "order_id"
+                },
+                {
+                  "field": "o.total_amount"
+                },
+                {
+                  "field": "o.order_date"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "joins": [
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "orders",
+                  "alias": "o"
+                },
+                "on": {
+                  "field": "u.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "o.user_id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "field": "o.order_date",
+                "operator": "GTE",
+                "value": "2024-01-01"
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "o.order_date",
+                  "direction": "DESC"
+                }
+              ]
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_4": {
+        "summary": "综合示例4：多表JOIN查询",
+        "description": "用户、订单、产品三表连接的复杂查询",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "u.name",
+                  "alias": "customer_name"
+                },
+                {
+                  "field": "o.id",
+                  "alias": "order_id"
+                },
+                {
+                  "field": "p.name",
+                  "alias": "product_name"
+                },
+                {
+                  "field": "oi.quantity"
+                },
+                {
+                  "field": "oi.price",
+                  "alias": "unit_price"
+                },
+                {
+                  "field": "(oi.quantity * oi.price)",
+                  "alias": "line_total"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "joins": [
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "orders",
+                  "alias": "o"
+                },
+                "on": {
+                  "field": "u.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "o.user_id"
+                  }
+                }
+              },
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "order_items",
+                  "alias": "oi"
+                },
+                "on": {
+                  "field": "o.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "oi.order_id"
+                  }
+                }
+              },
+              {
+                "type": "LEFT",
+                "target": {
+                  "table": "products",
+                  "alias": "p"
+                },
+                "on": {
+                  "field": "oi.product_id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "p.id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "operator": "AND",
+                "conditions": [
+                  {
+                    "field": "o.order_date",
+                    "operator": "BETWEEN",
+                    "value": [
+                      "2024-01-01",
+                      "2024-12-31"
+                    ]
+                  },
+                  {
+                    "field": "oi.quantity",
+                    "operator": "GT",
+                    "value": 0
+                  }
+                ]
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "o.order_date",
+                  "direction": "DESC"
+                },
+                {
+                  "field": "line_total",
+                  "direction": "DESC"
+                }
+              ]
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_5": {
+        "summary": "综合示例5：聚合查询与HAVING子句",
+        "description": "按类别统计订单，包含GROUP BY和HAVING条件",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "p.category"
+                },
+                {
+                  "field": "COUNT(DISTINCT o.id)",
+                  "alias": "order_count"
+                },
+                {
+                  "field": "SUM(oi.quantity)",
+                  "alias": "total_quantity"
+                },
+                {
+                  "field": "AVG(oi.price)",
+                  "alias": "avg_price"
+                },
+                {
+                  "field": "SUM(oi.quantity * oi.price)",
+                  "alias": "total_revenue"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "orders",
+                "alias": "o"
+              }
+            },
+            "joins": [
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "order_items",
+                  "alias": "oi"
+                },
+                "on": {
+                  "field": "o.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "oi.order_id"
+                  }
+                }
+              },
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "products",
+                  "alias": "p"
+                },
+                "on": {
+                  "field": "oi.product_id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "p.id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "field": "o.order_date",
+                "operator": "GTE",
+                "value": "2024-01-01"
+              }
+            },
+            "group_by": {
+              "fields": [
+                "p.category"
+              ]
+            },
+            "having": {
+              "condition": {
+                "operator": "AND",
+                "conditions": [
+                  {
+                    "field": "COUNT(DISTINCT o.id)",
+                    "operator": "GT",
+                    "value": 10
+                  },
+                  {
+                    "field": "SUM(oi.quantity * oi.price)",
+                    "operator": "GTE",
+                    "value": 1000.0
+                  }
+                ]
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "total_revenue",
+                  "direction": "DESC"
+                }
+              ]
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_6": {
+        "summary": "综合示例6：复杂嵌套条件组",
+        "description": "包含深度嵌套逻辑条件的查询",
+        "value": {
+          "query": {
+            "select": {
+              "fields": [
+                {
+                  "field": "u.id"
+                },
+                {
+                  "field": "u.name"
+                },
+                {
+                  "field": "u.email"
+                },
+                {
+                  "field": "u.status"
+                },
+                {
+                  "field": "u.vip_level"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "users",
+                "alias": "u"
+              }
+            },
+            "where": {
+              "condition": {
+                "operator": "OR",
+                "conditions": [
+                  {
+                    "operator": "AND",
+                    "conditions": [
+                      {
+                        "field": "u.status",
+                        "operator": "EQ",
+                        "value": "active"
+                      },
+                      {
+                        "field": "u.last_login",
+                        "operator": "GTE",
+                        "value": "2024-01-01"
+                      }
+                    ]
+                  },
+                  {
+                    "operator": "AND",
+                    "conditions": [
+                      {
+                        "field": "u.vip_level",
+                        "operator": "IN",
+                        "value": [
+                          "gold",
+                          "platinum",
+                          "diamond"
+                        ]
+                      },
+                      {
+                        "operator": "OR",
+                        "conditions": [
+                          {
+                            "field": "u.total_spent",
+                            "operator": "GTE",
+                            "value": 1000.0
+                          },
+                          {
+                            "field": "u.referral_count",
+                            "operator": "GTE",
+                            "value": 5
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "u.vip_level",
+                  "direction": "DESC"
+                },
+                {
+                  "field": "u.total_spent",
+                  "direction": "DESC"
+                }
+              ]
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_7": {
+        "summary": "综合示例7：简单CTE查询",
+        "description": "使用Common Table Expression的查询",
+        "value": {
+          "query": {
+            "with_clause": {
+              "ctes": [
+                {
+                  "name": "active_users",
+                  "query": "SELECT id, name, email FROM users WHERE status = 'active'",
+                  "recursive": false
+                }
+              ]
+            },
+            "select": {
+              "fields": [
+                {
+                  "field": "au.id"
+                },
+                {
+                  "field": "au.name"
+                },
+                {
+                  "field": "au.email"
+                },
+                {
+                  "field": "COUNT(o.id)",
+                  "alias": "order_count"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "active_users",
+                "alias": "au"
+              }
+            },
+            "joins": [
+              {
+                "type": "LEFT",
+                "target": {
+                  "table": "orders",
+                  "alias": "o"
+                },
+                "on": {
+                  "field": "au.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "o.user_id"
+                  }
+                }
+              }
+            ],
+            "group_by": {
+              "fields": [
+                "au.id",
+                "au.name",
+                "au.email"
+              ]
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "order_count",
+                  "direction": "DESC"
+                }
+              ]
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_8": {
+        "summary": "综合示例8：多个CTE的复杂查询",
+        "description": "使用多个相互引用的CTE构建复杂查询",
+        "value": {
+          "query": {
+            "with_clause": {
+              "ctes": [
+                {
+                  "name": "user_stats",
+                  "query": "SELECT user_id, COUNT(*) as order_count, SUM(total_amount) as total_spent FROM orders WHERE order_date >= '2024-01-01' GROUP BY user_id",
+                  "recursive": false
+                },
+                {
+                  "name": "high_value_customers",
+                  "query": "SELECT us.user_id, us.order_count, us.total_spent FROM user_stats us WHERE us.total_spent >= 1000 AND us.order_count >= 5",
+                  "recursive": false
+                }
+              ]
+            },
+            "select": {
+              "fields": [
+                {
+                  "field": "u.name",
+                  "alias": "customer_name"
+                },
+                {
+                  "field": "u.email"
+                },
+                {
+                  "field": "hvc.order_count"
+                },
+                {
+                  "field": "hvc.total_spent"
+                },
+                {
+                  "field": "u.vip_level"
+                },
+                {
+                  "field": "(hvc.total_spent / hvc.order_count)",
+                  "alias": "avg_order_value"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "high_value_customers",
+                "alias": "hvc"
+              }
+            },
+            "joins": [
+              {
+                "type": "INNER",
+                "target": {
+                  "table": "users",
+                  "alias": "u"
+                },
+                "on": {
+                  "field": "hvc.user_id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "u.id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "field": "u.status",
+                "operator": "EQ",
+                "value": "active"
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "hvc.total_spent",
+                  "direction": "DESC"
+                }
+              ]
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true
+        }
+      },
+      "request_comprehensive_example_9": {
+        "summary": "综合示例9：终极复杂查询",
+        "description": "综合所有功能的最复杂查询示例",
+        "value": {
+          "query": {
+            "with_clause": {
+              "ctes": [
+                {
+                  "name": "monthly_stats",
+                  "query": "SELECT DATE_FORMAT(order_date, '%Y-%m') as order_month, user_id, COUNT(*) as monthly_orders, SUM(total_amount) as monthly_revenue FROM orders WHERE order_date >= '2024-01-01' GROUP BY DATE_FORMAT(order_date, '%Y-%m'), user_id",
+                  "recursive": false
+                },
+                {
+                  "name": "user_categories",
+                  "query": "SELECT u.id as user_id, u.name, u.email, u.vip_level, CASE WHEN AVG(ms.monthly_revenue) >= 500 THEN 'high_spender' WHEN AVG(ms.monthly_revenue) >= 200 THEN 'medium_spender' ELSE 'low_spender' END as spending_category FROM users u LEFT JOIN monthly_stats ms ON u.id = ms.user_id WHERE u.status = 'active' GROUP BY u.id, u.name, u.email, u.vip_level",
+                  "recursive": false
+                }
+              ]
+            },
+            "select": {
+              "fields": [
+                {
+                  "field": "uc.name",
+                  "alias": "customer_name"
+                },
+                {
+                  "field": "uc.email"
+                },
+                {
+                  "field": "uc.vip_level"
+                },
+                {
+                  "field": "uc.spending_category"
+                },
+                {
+                  "field": "COUNT(DISTINCT o.id)",
+                  "alias": "total_orders"
+                },
+                {
+                  "field": "SUM(oi.quantity)",
+                  "alias": "total_items"
+                },
+                {
+                  "field": "AVG(o.total_amount)",
+                  "alias": "avg_order_value"
+                },
+                {
+                  "field": "SUM(o.total_amount)",
+                  "alias": "lifetime_value"
+                },
+                {
+                  "field": "COUNT(DISTINCT p.category)",
+                  "alias": "categories_purchased"
+                },
+                {
+                  "field": "MAX(o.order_date)",
+                  "alias": "last_order_date"
+                }
+              ]
+            },
+            "from_clause": {
+              "source": {
+                "table": "user_categories",
+                "alias": "uc"
+              }
+            },
+            "joins": [
+              {
+                "type": "LEFT",
+                "target": {
+                  "table": "orders",
+                  "alias": "o"
+                },
+                "on": {
+                  "field": "uc.user_id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "o.user_id"
+                  }
+                }
+              },
+              {
+                "type": "LEFT",
+                "target": {
+                  "table": "order_items",
+                  "alias": "oi"
+                },
+                "on": {
+                  "field": "o.id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "oi.order_id"
+                  }
+                }
+              },
+              {
+                "type": "LEFT",
+                "target": {
+                  "table": "products",
+                  "alias": "p"
+                },
+                "on": {
+                  "field": "oi.product_id",
+                  "operator": "EQ",
+                  "value": {
+                    "field": "p.id"
+                  }
+                }
+              }
+            ],
+            "where": {
+              "condition": {
+                "operator": "AND",
+                "conditions": [
+                  {
+                    "operator": "OR",
+                    "conditions": [
+                      {
+                        "field": "uc.spending_category",
+                        "operator": "IN",
+                        "value": [
+                          "high_spender",
+                          "medium_spender"
+                        ]
+                      },
+                      {
+                        "field": "uc.vip_level",
+                        "operator": "IN",
+                        "value": [
+                          "gold",
+                          "platinum",
+                          "diamond"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "operator": "OR",
+                    "conditions": [
+                      {
+                        "field": "o.order_date",
+                        "operator": "IS_NULL",
+                        "value": null
+                      },
+                      {
+                        "field": "o.order_date",
+                        "operator": "GTE",
+                        "value": "2024-01-01"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "group_by": {
+              "fields": [
+                "uc.user_id",
+                "uc.name",
+                "uc.email",
+                "uc.vip_level",
+                "uc.spending_category"
+              ]
+            },
+            "having": {
+              "condition": {
+                "operator": "OR",
+                "conditions": [
+                  {
+                    "field": "SUM(o.total_amount)",
+                    "operator": "IS_NULL",
+                    "value": null
+                  },
+                  {
+                    "field": "SUM(o.total_amount)",
+                    "operator": "GTE",
+                    "value": 500.0
+                  }
+                ]
+              }
+            },
+            "order_by": {
+              "fields": [
+                {
+                  "field": "lifetime_value",
+                  "direction": "DESC"
+                },
+                {
+                  "field": "total_orders",
+                  "direction": "DESC"
+                },
+                {
+                  "field": "uc.name",
+                  "direction": "ASC"
+                }
+              ]
+            },
+            "pagination": {
+              "limit": 50,
+              "offset": 0
+            }
+          },
+          "data_source": "mysql_main",
+          "dry_run": true,
+          "timeout_seconds": 60
+        }
+      },
+      "response_successful_dry_run": {
+        "summary": "成功的dryRun响应",
+        "description": "dryRun模式的成功响应，包含生成的SQL",
+        "value": {
+          "request_id": "req_1642951234567_abc123",
+          "mode": "dryRun",
+          "status": "success",
+          "sql_result": {
+            "sql": "SELECT u.id, u.name AS user_name, u.email, u.created_at FROM users u WHERE u.active = ? ORDER BY u.name ASC LIMIT 10",
+            "parameters": [
+              true
+            ],
+            "dialect": "mysql",
+            "translation_applied": false,
+            "translation_warnings": [],
+            "tables_referenced": [
+              "users"
+            ],
+            "estimated_complexity": "low"
+          },
+          "processing_time": 0.045,
+          "metadata": {
+            "api_version": "2.0.0",
+            "server_info": "Universal Query API v2.0.0",
+            "target_dialect": "mysql",
+            "timestamp": "2025-08-24T22:11:02.095248"
+          }
+        }
+      },
+      "response_successful_validation": {
+        "summary": "成功的验证响应",
+        "description": "validate模式的成功响应",
+        "value": {
+          "request_id": "req_1642951234567_def456",
+          "mode": "validate",
+          "status": "success",
+          "validation_result": {
+            "is_valid": true,
+            "errors": [],
+            "warnings": [
+              "建议为大型表添加WHERE条件以提升查询性能"
+            ],
+            "syntax_valid": true,
+            "semantic_valid": true
+          },
+          "processing_time": 0.023,
+          "metadata": {
+            "api_version": "2.0.0",
+            "server_info": "Universal Query API v2.0.0",
+            "target_dialect": "standard"
+          }
+        }
+      },
+      "response_translation_applied": {
+        "summary": "方言转换响应",
+        "description": "包含MySQL到ClickHouse方言转换的响应",
+        "value": {
+          "request_id": "req_1642951234567_ghi789",
+          "mode": "dryRun",
+          "status": "success",
+          "sql_result": {
+            "sql": "SELECT u.id, u.name AS user_name, COUNT(o.id) AS order_count FROM users u LEFT JOIN orders o ON u.id = o.user_id WHERE u.active = 1 GROUP BY u.id, u.name HAVING COUNT(o.id) > 5 ORDER BY order_count DESC",
+            "parameters": [],
+            "dialect": "clickhouse",
+            "translation_applied": true,
+            "translation_warnings": [
+              "ClickHouse建议在GROUP BY中包含所有SELECT的非聚合字段",
+              "布尔值被转换为整数类型(1/0)"
+            ],
+            "tables_referenced": [
+              "users",
+              "orders"
+            ],
+            "estimated_complexity": "medium"
+          },
+          "processing_time": 0.089,
+          "metadata": {
+            "api_version": "2.0.0",
+            "server_info": "Universal Query API v2.0.0",
+            "target_dialect": "clickhouse",
+            "source_dialect": "mysql"
+          }
+        }
+      },
+      "response_validation_failed": {
+        "summary": "验证失败响应",
+        "description": "包含验证错误的响应",
+        "value": {
+          "request_id": "req_1642951234567_jkl012",
+          "mode": "validate",
+          "status": "validation_failed",
+          "validation_result": {
+            "is_valid": false,
+            "errors": [
+              "SELECT语句缺少必需的字段列表",
+              "FROM子句中的表名不能为空"
+            ],
+            "warnings": [],
+            "syntax_valid": false,
+            "semantic_valid": false
+          },
+          "processing_time": 0.015,
+          "metadata": {
+            "api_version": "2.0.0",
+            "server_info": "Universal Query API v2.0.0",
+            "target_dialect": "mysql"
+          }
+        }
+      },
+      "error_validation_error": {
+        "summary": "请求验证错误",
+        "description": "请求体格式错误时的响应",
+        "value": {
+          "request_id": "req_1642951234567_error1",
+          "status": "validation_error",
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "query.select.fields字段不能为空",
+            "field": "query.select.fields",
+            "details": {
+              "type": "missing",
+              "input": null
+            }
+          },
+          "errors": [
+            {
+              "code": "VALIDATION_ERROR",
+              "message": "select.fields是必需字段",
+              "field": "query.select.fields"
+            }
+          ],
+          "metadata": {
+            "api_version": "2.0.0",
+            "validation_errors_count": 1
+          }
+        }
+      },
+      "error_authentication_error": {
+        "summary": "认证失败错误",
+        "description": "API密钥无效或缺失时的响应",
+        "value": {
+          "request_id": "req_1642951234567_error2",
+          "status": "error",
+          "error": {
+            "code": "UNAUTHORIZED",
+            "message": "无效的API密钥",
+            "details": {
+              "authentication_type": "api_key",
+              "header": "X-API-Key"
+            }
+          },
+          "metadata": {
+            "api_version": "2.0.0",
+            "timestamp": "2025-08-24T22:11:02.095253"
+          }
+        }
+      },
+      "error_permission_error": {
+        "summary": "权限不足错误",
+        "description": "用户权限不足时的响应",
+        "value": {
+          "request_id": "req_1642951234567_error3",
+          "status": "error",
+          "error": {
+            "code": "FORBIDDEN",
+            "message": "Execute模式需要QUERY_EXECUTE权限",
+            "details": {
+              "required_permission": "QUERY_EXECUTE",
+              "user_permissions": [
+                "QUERY_READ",
+                "CONFIG_READ"
+              ]
+            }
+          },
+          "metadata": {
+            "api_version": "2.0.0",
+            "timestamp": "2025-08-24T22:11:02.095254"
+          }
+        }
+      },
+      "error_server_error": {
+        "summary": "服务器内部错误",
+        "description": "服务器处理请求时出现内部错误",
+        "value": {
+          "request_id": "req_1642951234567_error4",
+          "status": "error",
+          "error": {
+            "code": "INTERNAL_SERVER_ERROR",
+            "message": "SQL构建过程中发生内部错误",
+            "details": {
+              "error_id": "err_1642951234567_internal",
+              "component": "sql_builder"
+            }
+          },
+          "metadata": {
+            "api_version": "2.0.0",
+            "timestamp": "2025-08-24T22:11:02.095256"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "APIKeyAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "root",
+      "description": "**根端点** - API基本信息和状态查询"
+    },
+    {
+      "name": "query",
+      "description": "**查询接口** - 核心查询功能，支持dryRun、validate、execute模式"
+    },
+    {
+      "name": "configuration",
+      "description": "**配置管理** - 数据源配置、系统状态和验证功能"
+    },
+    {
+      "name": "authentication",
+      "description": "**认证管理** - API密钥生成、管理和权限控制"
+    },
+    {
+      "name": "monitoring",
+      "description": "**监控指标** - 性能统计、健康检查和系统监控"
+    },
+    {
+      "name": "admin",
+      "description": "**管理功能** - 高级管理和运维功能（需要管理员权限）"
+    }
+  ],
+  "externalDocs": {
+    "description": "Universal Query API完整文档",
+    "url": "https://docs.universalqueryapi.com"
+  },
+  "x-api-version": "2.0.0",
+  "x-generator": "Universal Query API OpenAPI Generator"
+}

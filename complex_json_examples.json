@@ -1,0 +1,708 @@
+{
+  "复杂查询测试用例": {
+    
+    "1_多表关联_电商分析查询": {
+      "description": "包含6张表的LEFT/INNER JOIN，CTE子查询，复杂WHERE条件嵌套，窗口函数，GROUP BY和HAVING",
+      "业务场景": "分析不同地区不同分类的用户购买行为和生命周期价值",
+      "复杂度特征": [
+        "多表关联 (6张表)",
+        "CTE (Common Table Expressions)",
+        "深度嵌套WHERE条件 (4层嵌套)", 
+        "窗口函数 (RANK, ROW_NUMBER)",
+        "聚合函数配合GROUP BY",
+        "HAVING子句过滤",
+        "复杂排序和分页"
+      ],
+      "request": {
+        "query": {
+          "with_clause": {
+            "ctes": [
+              {
+                "name": "user_lifetime_value",
+                "comment": "计算用户生命周期价值的CTE",
+                "query": {
+                  "select": {
+                    "fields": [
+                      {"field": "user_id"},
+                      {"function": "sum", "field": "total_amount", "alias": "lifetime_value"},
+                      {"function": "count", "field": "*", "alias": "total_orders"},
+                      {"function": "avg", "field": "total_amount", "alias": "avg_order_value"}
+                    ]
+                  },
+                  "from": {"source": {"table": "orders", "alias": "o"}},
+                  "where": {
+                    "condition": {
+                      "operator": "and",
+                      "conditions": [
+                        {"field": "o.status", "operator": "eq", "value": "completed"},
+                        {"field": "o.created_at", "operator": "gte", "value": "2023-01-01"}
+                      ]
+                    }
+                  },
+                  "group_by": {"fields": [{"field": "user_id"}]}
+                }
+              }
+            ]
+          },
+          
+          "select": {
+            "fields": [
+              {"field": "r.name", "alias": "region_name"},
+              {"field": "c.name", "alias": "category_name"},
+              {"function": "count", "field": "DISTINCT u.id", "alias": "unique_customers"},
+              {"function": "sum", "field": "o.total_amount", "alias": "total_revenue"},
+              {"function": "avg", "field": "o.total_amount", "alias": "avg_order_value"},
+              {
+                "window_function": {
+                  "function": "rank",
+                  "over": {
+                    "partition_by": ["r.id"],
+                    "order_by": [{"field": "SUM(o.total_amount)", "direction": "desc"}]
+                  }
+                },
+                "alias": "revenue_rank_in_region"
+              },
+              {
+                "expression": "CASE WHEN COUNT(o.id) > 0 THEN SUM(o.total_amount) / COUNT(o.id) ELSE 0 END",
+                "alias": "calculated_avg_order"
+              }
+            ]
+          },
+          
+          "from": {"source": {"table": "regions", "alias": "r"}},
+          
+          "joins": [
+            {
+              "join_type": "left",
+              "source": {"table": "users", "alias": "u"},
+              "conditions": [{"left_field": "r.id", "right_field": "u.region_id"}],
+              "additional_conditions": [
+                {"field": "u.status", "operator": "eq", "value": "active"}
+              ]
+            },
+            {
+              "join_type": "inner", 
+              "source": {"table": "orders", "alias": "o"},
+              "conditions": [{"left_field": "u.id", "right_field": "o.user_id"}]
+            },
+            {
+              "join_type": "inner",
+              "source": {"table": "order_items", "alias": "oi"},
+              "conditions": [{"left_field": "o.id", "right_field": "oi.order_id"}]
+            },
+            {
+              "join_type": "inner",
+              "source": {"table": "products", "alias": "p"},
+              "conditions": [{"left_field": "oi.product_id", "right_field": "p.id"}]
+            },
+            {
+              "join_type": "inner",
+              "source": {"table": "categories", "alias": "c"},
+              "conditions": [{"left_field": "p.category_id", "right_field": "c.id"}]
+            },
+            {
+              "join_type": "left",
+              "source": {"cte": "user_lifetime_value", "alias": "ulv"},
+              "conditions": [{"left_field": "u.id", "right_field": "ulv.user_id"}]
+            }
+          ],
+          
+          "where": {
+            "comment": "复杂的多层嵌套WHERE条件，包含AND、OR、NOT逻辑",
+            "condition": {
+              "operator": "and",
+              "conditions": [
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {"field": "o.status", "operator": "eq", "value": "completed"},
+                    {"field": "o.status", "operator": "eq", "value": "shipped"}
+                  ],
+                  "comment": "订单状态筛选"
+                },
+                {
+                  "operator": "and",
+                  "conditions": [
+                    {"field": "o.created_at", "operator": "gte", "value": "2024-01-01"},
+                    {"field": "o.created_at", "operator": "lt", "value": "2025-01-01"}
+                  ],
+                  "comment": "时间范围筛选"
+                },
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {
+                      "operator": "and",
+                      "conditions": [
+                        {"field": "o.total_amount", "operator": "gte", "value": 100.0},
+                        {"field": "o.total_amount", "operator": "lt", "value": 1000.0},
+                        {"field": "u.user_type", "operator": "eq", "value": "regular"}
+                      ],
+                      "comment": "普通用户中等金额订单"
+                    },
+                    {
+                      "operator": "and",
+                      "conditions": [
+                        {"field": "o.total_amount", "operator": "gte", "value": 50.0},
+                        {"field": "u.user_type", "operator": "in", "value": ["vip", "premium"]}
+                      ],
+                      "comment": "VIP用户订单"
+                    }
+                  ],
+                  "comment": "用户类型和订单金额组合条件"
+                },
+                {
+                  "operator": "not",
+                  "conditions": [
+                    {
+                      "operator": "or",
+                      "conditions": [
+                        {"field": "p.discontinued", "operator": "eq", "value": true},
+                        {"field": "p.out_of_stock", "operator": "eq", "value": true},
+                        {"field": "u.is_test_user", "operator": "eq", "value": true}
+                      ]
+                    }
+                  ],
+                  "comment": "排除停产产品、缺货产品和测试用户"
+                },
+                {
+                  "field": "EXISTS",
+                  "operator": "exists", 
+                  "value": "SELECT 1 FROM user_preferences up WHERE up.user_id = u.id AND up.newsletter_subscription = true",
+                  "comment": "EXISTS子查询：用户订阅newsletter"
+                }
+              ]
+            }
+          },
+          
+          "group_by": {
+            "fields": [
+              {"field": "r.id"}, {"field": "r.name"},
+              {"field": "c.id"}, {"field": "c.name"}
+            ]
+          },
+          
+          "having": {
+            "condition": {
+              "operator": "and", 
+              "conditions": [
+                {"field": "COUNT(o.id)", "operator": "gte", "value": 10},
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {"field": "SUM(o.total_amount)", "operator": "gte", "value": 5000.0},
+                    {
+                      "operator": "and",
+                      "conditions": [
+                        {"field": "COUNT(DISTINCT u.id)", "operator": "gte", "value": 5},
+                        {"field": "AVG(o.total_amount)", "operator": "gte", "value": 200.0}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          
+          "order_by": {
+            "fields": [
+              {"field": "SUM(o.total_amount)", "direction": "desc"},
+              {"field": "COUNT(DISTINCT u.id)", "direction": "desc"},
+              {"field": "r.name", "direction": "asc"}
+            ]
+          },
+          
+          "pagination": {"limit": 50, "offset": 0}
+        },
+        
+        "data_source": "clickhouse_main",
+        "dry_run": false,
+        "timeout_seconds": 120,
+        "cache_ttl_seconds": 600,
+        "parameters": {
+          "start_date": "2024-01-01",
+          "end_date": "2024-12-31",
+          "min_amount": 50.0,
+          "user_types": ["regular", "vip", "premium"]
+        }
+      }
+    },
+
+    "2_用户行为分析_窗口函数": {
+      "description": "用户活动分析，包含复杂聚合、窗口函数、CASE表达式和多重LEFT JOIN",
+      "复杂度特征": [
+        "多重LEFT JOIN (4张表)",
+        "复杂聚合函数组合",
+        "CASE WHEN复杂表达式", 
+        "窗口函数排名",
+        "EXISTS子查询",
+        "多维度分组分析"
+      ],
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "u.id", "alias": "user_id"},
+              {"field": "u.email"},
+              {"function": "count", "field": "DISTINCT ua.session_id", "alias": "total_sessions"},
+              {"function": "sum", "field": "ua.duration_seconds", "alias": "total_time_spent"},
+              {"function": "count", "field": "o.id", "alias": "total_purchases"},
+              {
+                "expression": "CASE WHEN COUNT(DISTINCT ua.session_id) > 0 THEN COUNT(o.id) * 100.0 / COUNT(DISTINCT ua.session_id) ELSE 0 END",
+                "alias": "conversion_rate"
+              },
+              {
+                "window_function": {
+                  "function": "rank",
+                  "over": {
+                    "order_by": [{"field": "SUM(o.total_amount)", "direction": "desc"}]
+                  }
+                },
+                "alias": "spending_rank"
+              },
+              {
+                "expression": "CASE WHEN COUNT(DISTINCT DATE(ua.created_at)) >= 20 THEN 'high_active' WHEN COUNT(DISTINCT DATE(ua.created_at)) >= 10 THEN 'medium_active' WHEN COUNT(DISTINCT DATE(ua.created_at)) >= 3 THEN 'low_active' ELSE 'inactive' END",
+                "alias": "activity_level"
+              }
+            ]
+          },
+          
+          "from": {"source": {"table": "users", "alias": "u"}},
+          
+          "joins": [
+            {
+              "join_type": "left",
+              "source": {"table": "user_activities", "alias": "ua"},
+              "conditions": [{"left_field": "u.id", "right_field": "ua.user_id"}],
+              "additional_conditions": [
+                {"field": "ua.created_at", "operator": "gte", "value": "2024-01-01"}
+              ]
+            },
+            {
+              "join_type": "left",
+              "source": {"table": "page_views", "alias": "pv"},
+              "conditions": [{"left_field": "ua.session_id", "right_field": "pv.session_id"}]
+            },
+            {
+              "join_type": "left",
+              "source": {"table": "orders", "alias": "o"},
+              "conditions": [{"left_field": "u.id", "right_field": "o.user_id"}],
+              "additional_conditions": [
+                {"field": "o.status", "operator": "eq", "value": "completed"}
+              ]
+            }
+          ],
+          
+          "where": {
+            "condition": {
+              "operator": "and",
+              "conditions": [
+                {"field": "u.status", "operator": "eq", "value": "active"},
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {
+                      "operator": "and", 
+                      "conditions": [
+                        {"field": "ua.created_at", "operator": "gte", "value": "2024-11-01"},
+                        {"field": "ua.activity_type", "operator": "in", "value": ["login", "page_view", "click"]}
+                      ]
+                    },
+                    {"field": "o.total_amount", "operator": "gt", "value": 0}
+                  ]
+                },
+                {
+                  "operator": "not",
+                  "conditions": [
+                    {
+                      "operator": "or",
+                      "conditions": [
+                        {"field": "u.email", "operator": "like", "value": "%test%"},
+                        {"field": "u.is_test_user", "operator": "eq", "value": true}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          
+          "group_by": {
+            "fields": [
+              {"field": "u.id"},
+              {"field": "u.email"}
+            ]
+          },
+          
+          "having": {
+            "condition": {
+              "operator": "and",
+              "conditions": [
+                {"field": "COUNT(ua.id)", "operator": "gte", "value": 5},
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {"field": "SUM(ua.duration_seconds)", "operator": "gte", "value": 3600},
+                    {"field": "COUNT(DISTINCT ua.session_id)", "operator": "gte", "value": 10}
+                  ]
+                }
+              ]
+            }
+          },
+          
+          "order_by": {
+            "fields": [
+              {"field": "SUM(o.total_amount)", "direction": "desc", "nulls": "last"},
+              {"field": "COUNT(ua.id)", "direction": "desc"}
+            ]
+          },
+          
+          "pagination": {"limit": 100, "offset": 0}
+        },
+        
+        "data_source": "mysql_analytics",
+        "timeout_seconds": 90
+      }
+    },
+
+    "3_库存管理_复杂计算": {
+      "description": "库存周转率分析，包含复杂的CASE表达式、聚合函数嵌套、EXISTS子查询",
+      "复杂度特征": [
+        "6表关联查询",
+        "复杂的CASE WHEN嵌套表达式",
+        "聚合函数内的条件过滤",
+        "库存周转率等业务指标计算",
+        "EXISTS子查询条件",
+        "多重NOT条件组合"
+      ],
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "p.name", "alias": "product_name"},
+              {"field": "c.name", "alias": "category_name"},
+              {"field": "s.name", "alias": "supplier_name"},
+              {"field": "w.name", "alias": "warehouse_name"},
+              {"field": "i.current_stock"},
+              {"field": "i.available_stock"},
+              {"expression": "i.current_stock * p.cost_price", "alias": "inventory_value"},
+              {"function": "sum", "field": "CASE WHEN im.movement_type = 'out' THEN im.quantity ELSE 0 END", "alias": "stock_out_30d"},
+              {
+                "expression": "CASE WHEN i.current_stock > 0 THEN SUM(CASE WHEN im.movement_type = 'out' THEN im.quantity ELSE 0 END) * 12.0 / i.current_stock ELSE 0 END",
+                "alias": "annual_turnover_rate"
+              },
+              {
+                "expression": "CASE WHEN SUM(CASE WHEN im.movement_type = 'out' THEN im.quantity ELSE 0 END) > 0 THEN i.current_stock * 30.0 / SUM(CASE WHEN im.movement_type = 'out' THEN im.quantity ELSE 0 END) ELSE 999 END",
+                "alias": "days_of_inventory"
+              },
+              {
+                "expression": "CASE WHEN i.current_stock <= 0 THEN 'out_of_stock' WHEN i.current_stock <= i.reorder_point THEN 'low_stock' WHEN i.current_stock >= i.max_stock_level * 0.9 THEN 'overstock' ELSE 'normal' END",
+                "alias": "stock_status"
+              },
+              {"function": "max", "field": "CASE WHEN im.movement_type = 'in' THEN im.created_at ELSE NULL END", "alias": "last_stock_in"}
+            ]
+          },
+          
+          "from": {"source": {"table": "inventory", "alias": "i"}},
+          
+          "joins": [
+            {
+              "join_type": "inner",
+              "source": {"table": "products", "alias": "p"},
+              "conditions": [{"left_field": "i.product_id", "right_field": "p.id"}]
+            },
+            {
+              "join_type": "left",
+              "source": {"table": "categories", "alias": "c"},
+              "conditions": [{"left_field": "p.category_id", "right_field": "c.id"}]
+            },
+            {
+              "join_type": "left",
+              "source": {"table": "suppliers", "alias": "s"},
+              "conditions": [{"left_field": "p.supplier_id", "right_field": "s.id"}]
+            },
+            {
+              "join_type": "inner",
+              "source": {"table": "warehouses", "alias": "w"},
+              "conditions": [{"left_field": "i.warehouse_id", "right_field": "w.id"}]
+            },
+            {
+              "join_type": "left",
+              "source": {"table": "inventory_movements", "alias": "im"},
+              "conditions": [
+                {"left_field": "i.product_id", "right_field": "im.product_id"},
+                {"left_field": "i.warehouse_id", "right_field": "im.warehouse_id"}
+              ],
+              "additional_conditions": [
+                {"field": "im.created_at", "operator": "gte", "value": "2024-11-01"}
+              ]
+            }
+          ],
+          
+          "where": {
+            "condition": {
+              "operator": "and",
+              "conditions": [
+                {"field": "p.status", "operator": "eq", "value": "active"},
+                {"field": "w.status", "operator": "eq", "value": "operational"},
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {"field": "i.current_stock", "operator": "gt", "value": 0},
+                    {
+                      "field": "EXISTS",
+                      "operator": "exists",
+                      "value": "SELECT 1 FROM inventory_movements im2 WHERE im2.product_id = i.product_id AND im2.warehouse_id = i.warehouse_id AND im2.created_at >= '2024-11-01'"
+                    }
+                  ]
+                },
+                {
+                  "operator": "not",
+                  "conditions": [
+                    {
+                      "operator": "or",
+                      "conditions": [
+                        {"field": "p.discontinued", "operator": "eq", "value": true},
+                        {"field": "p.end_of_life_date", "operator": "lt", "value": "2024-12-01"}
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "operator": "or",
+                  "conditions": [
+                    {"field": "c.type", "operator": "in", "value": ["electronics", "clothing", "books"]},
+                    {"field": "p.priority", "operator": "gte", "value": 3}
+                  ]
+                }
+              ]
+            }
+          },
+          
+          "group_by": {
+            "fields": [
+              {"field": "p.id"}, {"field": "p.name"},
+              {"field": "c.name"}, {"field": "s.name"}, {"field": "w.name"},
+              {"field": "i.current_stock"}, {"field": "i.available_stock"},
+              {"field": "i.reorder_point"}, {"field": "i.max_stock_level"},
+              {"field": "p.cost_price"}
+            ]
+          },
+          
+          "having": {
+            "condition": {
+              "operator": "or",
+              "conditions": [
+                {"field": "i.current_stock", "operator": "lte", "value": 10},
+                {
+                  "operator": "and",
+                  "conditions": [
+                    {"field": "SUM(CASE WHEN im.movement_type = 'out' THEN im.quantity ELSE 0 END)", "operator": "gt", "value": 0},
+                    {"expression": "CASE WHEN i.current_stock > 0 THEN SUM(CASE WHEN im.movement_type = 'out' THEN im.quantity ELSE 0 END) * 12.0 / i.current_stock ELSE 0 END", "operator": "lt", "value": 2}
+                  ]
+                },
+                {"expression": "i.current_stock * p.cost_price", "operator": "gte", "value": 10000}
+              ]
+            }
+          },
+          
+          "order_by": {
+            "fields": [
+              {"expression": "i.current_stock * p.cost_price", "direction": "desc"},
+              {"field": "w.name", "direction": "asc"},
+              {"field": "p.name", "direction": "asc"}
+            ]
+          },
+          
+          "pagination": {"limit": 200, "offset": 0}
+        },
+        
+        "data_source": "mysql_warehouse",
+        "timeout_seconds": 90,
+        "cache_ttl_seconds": 1200,
+        "parameters": {
+          "analysis_start_date": "2024-11-01",
+          "min_inventory_value": 1000.0,
+          "low_stock_threshold": 10
+        }
+      }
+    },
+
+    "4_财务分析_时间序列": {
+      "description": "财务报表分析，包含CTE、LAG/LEAD窗口函数、时间序列分析、累计计算",
+      "复杂度特征": [
+        "CTE递归查询",
+        "LAG/LEAD时间序列窗口函数",
+        "FRAME窗口范围定义",
+        "DATE_TRUNC时间分组",
+        "累计和移动平均计算",
+        "多货币处理"
+      ],
+      "request": {
+        "query": {
+          "with_clause": {
+            "ctes": [
+              {
+                "name": "monthly_revenue",
+                "query": {
+                  "select": {
+                    "fields": [
+                      {"expression": "DATE_TRUNC('month', o.created_at)", "alias": "month"},
+                      {"field": "o.currency"},
+                      {"function": "sum", "field": "o.total_amount", "alias": "revenue"},
+                      {"function": "count", "field": "o.id", "alias": "order_count"}
+                    ]
+                  },
+                  "from": {"source": {"table": "orders", "alias": "o"}},
+                  "where": {
+                    "condition": {
+                      "operator": "and",
+                      "conditions": [
+                        {"field": "o.status", "operator": "eq", "value": "completed"},
+                        {"field": "o.created_at", "operator": "gte", "value": "2023-01-01"}
+                      ]
+                    }
+                  },
+                  "group_by": {
+                    "fields": [
+                      {"expression": "DATE_TRUNC('month', o.created_at)"},
+                      {"field": "o.currency"}
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          
+          "select": {
+            "fields": [
+              {"field": "mr.month"},
+              {"field": "mr.currency"},
+              {"field": "mr.revenue", "alias": "monthly_revenue"},
+              {"field": "mr.order_count"},
+              {"expression": "mr.revenue / NULLIF(mr.order_count, 0)", "alias": "avg_order_value"},
+              {
+                "window_function": {
+                  "function": "lag",
+                  "arguments": ["mr.revenue", 12],
+                  "over": {
+                    "partition_by": ["mr.currency"],
+                    "order_by": [{"field": "mr.month", "direction": "asc"}]
+                  }
+                },
+                "alias": "revenue_12m_ago"
+              },
+              {
+                "window_function": {
+                  "function": "lag",
+                  "arguments": ["mr.revenue", 1],
+                  "over": {
+                    "partition_by": ["mr.currency"],
+                    "order_by": [{"field": "mr.month", "direction": "asc"}]
+                  }
+                },
+                "alias": "revenue_last_month"
+              },
+              {
+                "window_function": {
+                  "function": "sum",
+                  "field": "mr.revenue",
+                  "over": {
+                    "partition_by": ["mr.currency"],
+                    "order_by": [{"field": "mr.month", "direction": "asc"}],
+                    "frame": {
+                      "type": "rows",
+                      "start": "unbounded_preceding",
+                      "end": "current_row"
+                    }
+                  }
+                },
+                "alias": "cumulative_revenue"
+              },
+              {
+                "window_function": {
+                  "function": "avg",
+                  "field": "mr.revenue",
+                  "over": {
+                    "partition_by": ["mr.currency"],
+                    "order_by": [{"field": "mr.month", "direction": "asc"}],
+                    "frame": {
+                      "type": "rows",
+                      "start": 2,
+                      "end": "current_row"
+                    }
+                  }
+                },
+                "alias": "three_month_avg"
+              }
+            ]
+          },
+          
+          "from": {"source": {"cte": "monthly_revenue", "alias": "mr"}},
+          
+          "where": {
+            "condition": {
+              "operator": "and",
+              "conditions": [
+                {"field": "mr.month", "operator": "gte", "value": "2024-01-01"},
+                {"field": "mr.revenue", "operator": "gt", "value": 0},
+                {"field": "mr.currency", "operator": "in", "value": ["USD", "EUR", "CNY"]}
+              ]
+            }
+          },
+          
+          "order_by": {
+            "fields": [
+              {"field": "mr.currency", "direction": "asc"},
+              {"field": "mr.month", "direction": "desc"}
+            ]
+          }
+        },
+        
+        "data_source": "doris_warehouse",
+        "timeout_seconds": 60
+      }
+    }
+  },
+  
+  "查询复杂度总结": {
+    "支持的功能特性": [
+      "多表JOIN (INNER, LEFT, RIGHT, FULL, CROSS)",
+      "CTE (Common Table Expressions) 递归和非递归",
+      "复杂WHERE条件嵌套 (AND, OR, NOT, EXISTS, IN, BETWEEN等)",
+      "聚合函数 (COUNT, SUM, AVG, MAX, MIN, COUNT DISTINCT等)",
+      "窗口函数 (RANK, ROW_NUMBER, LAG, LEAD, SUM OVER等)",
+      "CASE WHEN条件表达式",
+      "GROUP BY和HAVING子句",
+      "复杂ORDER BY排序",
+      "分页 (LIMIT/OFFSET)",
+      "参数化查询",
+      "子查询和EXISTS条件",
+      "时间函数 (DATE_TRUNC, EXTRACT等)",
+      "字符串函数 (LIKE, CONCAT等)",
+      "数学计算表达式",
+      "NULL处理 (NULLIF, COALESCE等)"
+    ],
+    
+    "测试场景覆盖": [
+      "电商分析 - 多维度销售数据分析",
+      "用户行为分析 - 活动模式和转化率分析", 
+      "库存管理 - 周转率和库存状态分析",
+      "财务报表 - 时间序列和同比环比分析",
+      "运营指标 - KPI计算和趋势分析"
+    ],
+    
+    "数据源支持": [
+      "ClickHouse - OLAP分析场景",
+      "MySQL - OLTP业务场景", 
+      "Doris - 数据仓库场景"
+    ],
+    
+    "性能考虑": [
+      "查询超时控制 (30-120秒)",
+      "缓存TTL设置 (300-1200秒)",
+      "结果集限制 (50-200行)",
+      "复杂度控制 (嵌套深度、条件数量限制)"
+    ]
+  }
+}

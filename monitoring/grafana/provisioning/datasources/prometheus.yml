@@ -1,0 +1,19 @@
+apiVersion: 1
+
+datasources:
+  - name: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+    jsonData:
+      httpMethod: POST
+      # 启用exemplars支持
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: jaeger
+    settings:
+      httpTimeout: 30s
+      keepConnections: 2
+    version: 1

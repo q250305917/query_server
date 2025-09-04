@@ -1,0 +1,117 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: query-api-config
+  labels:
+    app: query-api
+data:
+  # 日志级别
+  log_level: "INFO"
+  
+  # 应用配置文件
+  config.yaml: |
+    # Universal Query API 配置
+    app:
+      name: "Universal Query API"
+      version: "1.0.0"
+      debug: false
+      environment: "kubernetes"
+    
+    # API服务器配置
+    server:
+      host: "0.0.0.0"
+      port: 8000
+      workers: 1
+      cors:
+        enabled: true
+        origins: ["*"]
+        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+        headers: ["*"]
+    
+    # 数据库配置
+    databases:
+      clickhouse:
+        host: "clickhouse-service"
+        port: 8123
+        user: "default"
+        database: "default"
+        pool:
+          size: 10
+          max_overflow: 20
+          timeout: 30
+          recycle: 3600
+      
+      doris:
+        host: "doris-fe-service"
+        port: 9030
+        user: "root"
+        database: "test"
+        pool:
+          size: 10
+          max_overflow: 20
+          timeout: 30
+          recycle: 3600
+    
+    # 缓存配置
+    cache:
+      enabled: true
+      backend: "redis"
+      redis:
+        host: "redis-service"
+        port: 6379
+        db: 0
+        ttl: 3600
+        max_connections: 50
+    
+    # 监控配置
+    monitoring:
+      metrics:
+        enabled: true
+        port: 9090
+        path: "/metrics"
+      
+      tracing:
+        enabled: true
+        service_name: "query-api"
+        jaeger:
+          agent_host: "jaeger-agent"
+          agent_port: 6831
+      
+      logging:
+        level: "INFO"
+        format: "json"
+        output: "stdout"
+    
+    # 安全配置
+    security:
+      api_key:
+        enabled: true
+        header: "X-API-Key"
+      
+      rate_limiting:
+        enabled: true
+        requests_per_minute: 100
+        burst: 20
+      
+      cors:
+        enabled: true
+        allow_origins: ["*"]
+        allow_methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"]
+        allow_headers: ["*"]
+        expose_headers: ["X-Total-Count"]
+        max_age: 3600
+    
+    # 健康检查配置
+    health:
+      enabled: true
+      path: "/health"
+      checks:
+        - name: "clickhouse"
+          enabled: true
+          critical: true
+        - name: "doris"
+          enabled: true
+          critical: true
+        - name: "redis"
+          enabled: false
+          critical: false

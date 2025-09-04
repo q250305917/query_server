@@ -1,0 +1,266 @@
+{
+  "examples": {
+    "simple_select": {
+      "description": "Basic SELECT query with simple fields",
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "id"},
+              {"field": "name", "alias": "user_name"},
+              {"field": "email"}
+            ],
+            "distinct": false
+          },
+          "from": {
+            "source": {
+              "table": "users",
+              "alias": "u"
+            }
+          }
+        },
+        "dataSource": "clickhouse_main",
+        "dryRun": false,
+        "timeoutSeconds": 30
+      },
+      "response": {
+        "success": true,
+        "data": {
+          "columns": ["id", "user_name", "email"],
+          "rows": [
+            [1, "John Doe", "john@example.com"],
+            [2, "Jane Smith", "jane@example.com"]
+          ],
+          "rowCount": 2
+        },
+        "meta": {
+          "executionTimeMs": 156.7,
+          "rowsReturned": 2,
+          "rowsExamined": 2,
+          "cacheHit": false,
+          "dataSource": "clickhouse_main",
+          "timestamp": "2025-01-23T10:30:00Z"
+        },
+        "timestamp": "2025-01-23T10:30:00Z"
+      }
+    },
+    
+    "aggregate_query": {
+      "description": "Query with aggregate functions and grouping",
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "category"},
+              {"function": "count", "alias": "product_count"},
+              {"function": "avg", "field": "price", "alias": "avg_price"}
+            ]
+          },
+          "from": {
+            "source": {
+              "table": "products"
+            }
+          },
+          "where": {
+            "condition": {
+              "field": "active",
+              "operator": "eq",
+              "value": true
+            }
+          },
+          "orderBy": {
+            "fields": [
+              {"field": "category", "direction": "asc"}
+            ]
+          }
+        },
+        "dataSource": "mysql_analytics",
+        "dryRun": false
+      },
+      "response": {
+        "success": true,
+        "data": {
+          "columns": ["category", "product_count", "avg_price"],
+          "rows": [
+            ["Books", 150, 25.99],
+            ["Electronics", 89, 299.50],
+            ["Home", 67, 45.75]
+          ],
+          "rowCount": 3
+        },
+        "meta": {
+          "executionTimeMs": 234.5,
+          "rowsReturned": 3,
+          "rowsExamined": 306,
+          "dataSource": "mysql_analytics"
+        }
+      }
+    },
+    
+    "complex_join_query": {
+      "description": "Complex query with JOINs, WHERE conditions, and pagination",
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "u.name", "alias": "user_name"},
+              {"field": "u.email"},
+              {"field": "o.id", "alias": "order_id"},
+              {"field": "o.total_amount"},
+              {"field": "o.created_at", "alias": "order_date"}
+            ]
+          },
+          "from": {
+            "source": {
+              "table": "users",
+              "alias": "u"
+            }
+          },
+          "joins": {
+            "joins": [
+              {
+                "joinType": "inner",
+                "source": {
+                  "table": "orders",
+                  "alias": "o"
+                },
+                "conditions": [
+                  {
+                    "leftField": "u.id",
+                    "rightField": "o.user_id"
+                  }
+                ]
+              }
+            ]
+          },
+          "where": {
+            "condition": {
+              "operator": "and",
+              "conditions": [
+                {
+                  "field": "u.active",
+                  "operator": "eq",
+                  "value": true
+                },
+                {
+                  "field": "o.created_at",
+                  "operator": "gte",
+                  "value": "2024-01-01"
+                },
+                {
+                  "field": "o.total_amount",
+                  "operator": "gt",
+                  "value": 100.0
+                }
+              ]
+            }
+          },
+          "orderBy": {
+            "fields": [
+              {"field": "o.created_at", "direction": "desc"}
+            ]
+          },
+          "pagination": {
+            "limit": 50,
+            "offset": 0
+          }
+        },
+        "dataSource": "doris_warehouse",
+        "timeoutSeconds": 60
+      },
+      "response": {
+        "success": true,
+        "data": {
+          "columns": ["user_name", "email", "order_id", "total_amount", "order_date"],
+          "rows": [
+            ["Alice Johnson", "alice@example.com", 1001, 299.99, "2024-12-15T14:30:00Z"],
+            ["Bob Wilson", "bob@example.com", 1002, 149.50, "2024-12-14T09:15:00Z"]
+          ],
+          "rowCount": 2
+        },
+        "meta": {
+          "executionTimeMs": 445.2,
+          "rowsReturned": 2,
+          "rowsExamined": 1250,
+          "dataSource": "doris_warehouse"
+        }
+      }
+    },
+    
+    "error_response": {
+      "description": "Example error response for invalid query",
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "invalid_field"}
+            ]
+          },
+          "from": {
+            "source": {
+              "table": "nonexistent_table"
+            }
+          }
+        },
+        "dataSource": "clickhouse_main"
+      },
+      "response": {
+        "success": false,
+        "data": null,
+        "error": {
+          "errorCode": "TABLE_NOT_FOUND",
+          "message": "Table 'nonexistent_table' does not exist in database 'default'",
+          "details": {
+            "database": "default",
+            "table": "nonexistent_table",
+            "availableTables": ["users", "orders", "products"]
+          },
+          "field": "query.from.source.table"
+        },
+        "timestamp": "2025-01-23T10:30:00Z"
+      }
+    },
+    
+    "dry_run_example": {
+      "description": "Dry run query that returns generated SQL without execution",
+      "request": {
+        "query": {
+          "select": {
+            "fields": [
+              {"field": "*"}
+            ]
+          },
+          "from": {
+            "source": {
+              "table": "users"
+            }
+          },
+          "where": {
+            "condition": {
+              "field": "age",
+              "operator": "between",
+              "value": [18, 65]
+            }
+          }
+        },
+        "dataSource": "clickhouse_main",
+        "dryRun": true
+      },
+      "response": {
+        "success": true,
+        "data": {
+          "sql": "SELECT * FROM users WHERE age BETWEEN 18 AND 65",
+          "parameters": {},
+          "estimatedRows": 1500,
+          "estimatedExecutionTime": 45.2
+        },
+        "meta": {
+          "executionTimeMs": 12.1,
+          "rowsReturned": 0,
+          "dataSource": "clickhouse_main",
+          "queryValidated": true
+        }
+      }
+    }
+  }
+}

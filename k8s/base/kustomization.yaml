@@ -1,0 +1,40 @@
+# Kustomization基础配置
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: default
+
+# 通用标签
+commonLabels:
+  app: query-api
+  component: backend
+  managed-by: kustomize
+
+# 资源列表
+resources:
+  - serviceaccount.yaml
+  - configmap.yaml
+  - secret.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - hpa.yaml
+
+# 镜像配置
+images:
+  - name: universal-query-api
+    newTag: latest
+
+# 配置生成器
+configMapGenerator:
+  - name: query-api-env
+    literals:
+      - ENVIRONMENT=kubernetes
+      - LOG_FORMAT=json
+
+# Secret生成器（生产环境应使用外部Secret管理）
+secretGenerator:
+  - name: query-api-auth
+    type: Opaque
+    literals:
+      - api-key=your-api-key-here

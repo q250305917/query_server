@@ -1,0 +1,150 @@
+groups:
+  - name: universal-query-api.rules
+    rules:
+      # HTTP请求错误率告警
+      - alert: HighHTTPErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{job="universal-query-api", status_code=~"5.."}[5m])) /
+            sum(rate(http_requests_total{job="universal-query-api"}[5m]))
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "HTTP错误率过高"
+          description: "Universal Query API的HTTP 5xx错误率在过去5分钟内超过5%，当前值: {{ $value | humanizePercentage }}"
+          
+      # 高响应时间告警
+      - alert: HighAPILatency
+        expr: |
+          histogram_quantile(0.95, 
+            sum(rate(http_request_duration_seconds_bucket{job="universal-query-api"}[5m])) by (le, endpoint)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "API响应时间过高"
+          description: "Universal Query API的95th百分位响应时间超过2秒，端点: {{ $labels.endpoint }}, 当前值: {{ $value }}s"
+          
+      # 连接池耗尽告警
+      - alert: DatabasePoolExhaustion
+        expr: |
+          (
+            db_pool_active_connections{job="universal-query-api"} / 
+            (db_pool_active_connections{job="universal-query-api"} + db_pool_idle_connections{job="universal-query-api"})
+          ) > 0.9
+        for: 3m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "数据库连接池近乎耗尽"
+          description: "{{ $labels.database_type }} 连接池 {{ $labels.pool_name }} 的利用率超过90%，当前值: {{ $value | humanizePercentage }}"
+          
+      # 连接获取等待时间过长告警
+      - alert: DatabaseConnectionWaitTooLong
+        expr: |
+          histogram_quantile(0.95, 
+            sum(rate(db_pool_wait_time_seconds_bucket{job="universal-query-api"}[5m])) by (le, pool_name, database_type)
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "数据库连接获取等待时间过长"
+          description: "{{ $labels.database_type }} 连接池 {{ $labels.pool_name }} 的95th百分位等待时间超过0.5秒，当前值: {{ $value }}s"
+          
+      # 查询执行错误率告警
+      - alert: HighQueryErrorRate
+        expr: |
+          (
+            sum(rate(query_execution_total{job="universal-query-api", status="error"}[5m])) by (database_type) /
+            sum(rate(query_execution_total{job="universal-query-api"}[5m])) by (database_type)
+          ) > 0.1
+        for: 3m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "查询执行错误率过高"
+          description: "{{ $labels.database_type }} 数据库的查询错误率在过去5分钟内超过10%，当前值: {{ $value | humanizePercentage }}"
+          
+      # 查询执行时间过长告警
+      - alert: SlowQueryExecution
+        expr: |
+          histogram_quantile(0.95, 
+            sum(rate(query_execution_duration_seconds_bucket{job="universal-query-api"}[5m])) by (le, database_type, query_type)
+          ) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: database
+        annotations:
+          summary: "查询执行时间过长"
+          description: "{{ $labels.database_type }} 数据库的 {{ $labels.query_type }} 查询95th百分位执行时间超过10秒，当前值: {{ $value }}s"
+          
+      # 活跃请求数过多告警
+      - alert: TooManyActiveRequests
+        expr: active_requests{job="universal-query-api"} > 100
+        for: 2m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "活跃请求数量过多"
+          description: "当前活跃请求数量超过100，可能存在性能瓶颈，当前值: {{ $value }}"
+          
+      # 系统错误总数告警
+      - alert: HighSystemErrorRate
+        expr: rate(errors_total{job="universal-query-api"}[5m]) > 1
+        for: 2m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "系统错误率过高"
+          description: "系统错误发生频率超过1次/秒，组件: {{ $labels.component }}, 错误类型: {{ $labels.error_type }}"
+          
+      # 服务下线告警
+      - alert: UniversalQueryAPIDown
+        expr: up{job="universal-query-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "Universal Query API服务下线"
+          description: "Universal Query API服务已下线超过1分钟"
+          
+  - name: resource.rules
+    rules:
+      # 内存使用率告警（如果有node_exporter）
+      - alert: HighMemoryUsage
+        expr: |
+          (
+            node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes
+          ) / node_memory_MemTotal_bytes > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "内存使用率过高"
+          description: "系统内存使用率超过85%，当前值: {{ $value | humanizePercentage }}"
+          
+      # CPU使用率告警
+      - alert: HighCPUUsage
+        expr: |
+          100 - (avg by (instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "CPU使用率过高"
+          description: "系统CPU使用率超过80%，当前值: {{ $value }}%"

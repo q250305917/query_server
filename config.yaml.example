@@ -1,0 +1,169 @@
+# Universal Query API v2.0 配置文件示例
+# 复制此文件为 config.yaml 并根据需要修改配置
+
+# 应用基本信息
+app_name: "Universal Query API"
+version: "2.0.0"
+environment: "development"  # development, testing, staging, production
+default_datasource: "main"  # 默认数据源名称
+
+# 日志和监控
+logging_level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+metrics_enabled: true
+
+# 配置加密（生产环境建议启用）
+config_encryption_enabled: false
+# config_encryption_key: "your-32-char-encryption-key-here"
+
+# 数据源配置
+datasources:
+  # MySQL数据库示例
+  main:
+    name: "main"
+    type: "mysql"
+    enabled: true
+    description: "主要的MySQL数据库"
+    tags: ["production", "primary"]
+    
+    connection:
+      host: "localhost"
+      port: 3306
+      database: "myapp_db"
+      username: "api_user"
+      password: "secure_password"  # 生产环境建议使用环境变量
+      charset: "utf8mb4"
+      timezone: "UTC"
+      
+      # SSL配置（可选）
+      # ssl:
+      #   enabled: true
+      #   cert_file: "/path/to/client-cert.pem"
+      #   key_file: "/path/to/client-key.pem"
+      #   ca_file: "/path/to/ca-cert.pem"
+      #   verify_mode: "CERT_REQUIRED"
+      
+      # 额外连接参数
+      extra_params:
+        connect_timeout: 10
+        autocommit: true
+    
+    pool:
+      min_size: 2
+      max_size: 10
+      max_idle_time: 300
+      connect_timeout: 30
+      query_timeout: 60
+      retry_attempts: 3
+      retry_delay: 1.0
+      health_check_enabled: true
+      health_check_interval: 30
+      health_check_query: "SELECT 1"
+    
+    # 数据库特定选项
+    dialect_options:
+      enable_strict_mode: true
+      use_prepared_statements: true
+    
+    query_options:
+      max_result_size: 1000000
+      timeout_seconds: 300
+
+  # ClickHouse数据库示例（默认禁用）
+  clickhouse:
+    name: "clickhouse"
+    type: "clickhouse"
+    enabled: false
+    description: "ClickHouse分析数据库"
+    tags: ["analytics", "olap"]
+    
+    connection:
+      host: "localhost"
+      port: 9000  # 原生协议端口
+      database: "default"
+      username: "default"
+      password: ""
+      charset: "utf8"
+      timezone: "UTC"
+      
+      extra_params:
+        secure: false
+        compression: true
+    
+    pool:
+      min_size: 1
+      max_size: 5
+      max_idle_time: 600
+      connect_timeout: 10
+      query_timeout: 120
+      retry_attempts: 2
+      retry_delay: 2.0
+      health_check_enabled: true
+      health_check_interval: 60
+      health_check_query: "SELECT 1"
+    
+    dialect_options:
+      use_native_protocol: true
+      enable_compression: true
+    
+    query_options:
+      max_result_size: 10000000
+      timeout_seconds: 600
+
+  # PostgreSQL数据库示例（默认禁用）
+  postgres:
+    name: "postgres"
+    type: "postgresql"
+    enabled: false
+    description: "PostgreSQL数据库"
+    tags: ["secondary", "reporting"]
+    
+    connection:
+      host: "localhost"
+      port: 5432
+      database: "reporting_db"
+      username: "postgres_user"
+      password: "postgres_password"
+      charset: "UTF8"
+      timezone: "UTC"
+      
+      extra_params:
+        sslmode: "prefer"
+        application_name: "query_api"
+    
+    pool:
+      min_size: 1
+      max_size: 8
+      max_idle_time: 300
+      connect_timeout: 30
+      query_timeout: 90
+      retry_attempts: 3
+      retry_delay: 1.5
+      health_check_enabled: true
+      health_check_interval: 45
+      health_check_query: "SELECT 1"
+    
+    dialect_options:
+      enable_autocommit: true
+    
+    query_options:
+      max_result_size: 500000
+      timeout_seconds: 180
+
+# 环境变量覆盖示例：
+# 数据源配置可以通过环境变量覆盖，格式为：
+# QUERY_API_DATASOURCE_{数据源名称}_{字段路径}={值}
+#
+# 示例：
+# QUERY_API_DATASOURCE_MAIN_HOST=prod-db.example.com
+# QUERY_API_DATASOURCE_MAIN_PORT=3306
+# QUERY_API_DATASOURCE_MAIN_USERNAME=prod_user
+# QUERY_API_DATASOURCE_MAIN_PASSWORD=prod_password
+# QUERY_API_DATASOURCE_MAIN_DATABASE=production_db
+# QUERY_API_DATASOURCE_MAIN_MAX_SIZE=20
+#
+# 应用级配置环境变量：
+# QUERY_API_ENVIRONMENT=production
+# QUERY_API_DEFAULT_DATASOURCE=main
+# QUERY_API_LOGGING_LEVEL=WARNING
+# QUERY_API_CONFIG_ENCRYPTION_ENABLED=true
+# QUERY_API_ENCRYPTION_KEY=your-encryption-key

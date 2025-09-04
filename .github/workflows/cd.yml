@@ -1,0 +1,252 @@
+name: CD Pipeline
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+        - staging
+        - production
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # 构建和推送Docker镜像
+  build:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    
+    outputs:
+      image-tag: ${{ steps.meta.outputs.tags }}
+      image-digest: ${{ steps.build.outputs.digest }}
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@v3
+      with:
+        registry: ${{ env.REGISTRY }}
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+        tags: |
+          type=ref,event=branch
+          type=ref,event=pr
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=semver,pattern={{major}}
+          type=sha,prefix={{branch}}-
+          type=raw,value=latest,enable={{is_default_branch}}
+    
+    - name: Build and push Docker image
+      id: build
+      uses: docker/build-push-action@v5
+      with:
+        context: .
+        push: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=gha
+        cache-to: type=gha,mode=max
+        platforms: linux/amd64,linux/arm64
+    
+    - name: Generate SBOM
+      uses: anchore/sbom-action@v0
+      with:
+        image: ${{ steps.meta.outputs.tags }}
+        format: spdx-json
+        output-file: sbom.spdx.json
+    
+    - name: Upload SBOM
+      uses: actions/upload-artifact@v3
+      with:
+        name: sbom
+        path: sbom.spdx.json
+
+  # 部署到Staging环境
+  deploy-staging:
+    name: Deploy to Staging
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.inputs.environment == 'staging'
+    environment:
+      name: staging
+      url: https://staging-api.example.com
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'latest'
+    
+    - name: Configure kubectl
+      run: |
+        echo "${{ secrets.STAGING_KUBECONFIG }}" | base64 -d > kubeconfig
+        export KUBECONFIG=kubeconfig
+    
+    - name: Update Kubernetes deployment
+      run: |
+        kubectl set image deployment/query-api \
+          query-api=${{ needs.build.outputs.image-tag }} \
+          -n staging
+        kubectl rollout status deployment/query-api -n staging --timeout=5m
+    
+    - name: Verify deployment
+      run: |
+        kubectl get pods -n staging -l app=query-api
+        kubectl describe deployment query-api -n staging
+    
+    - name: Run smoke tests
+      run: |
+        echo "Running smoke tests against staging..."
+        curl -f https://staging-api.example.com/health || exit 1
+
+  # 部署到Production环境
+  deploy-production:
+    name: Deploy to Production
+    needs: [build, deploy-staging]
+    runs-on: ubuntu-latest
+    if: github.event.inputs.environment == 'production' || startsWith(github.ref, 'refs/tags/v')
+    environment:
+      name: production
+      url: https://api.example.com
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'latest'
+    
+    - name: Configure kubectl
+      run: |
+        echo "${{ secrets.PRODUCTION_KUBECONFIG }}" | base64 -d > kubeconfig
+        export KUBECONFIG=kubeconfig
+    
+    - name: Create backup
+      run: |
+        echo "Creating backup of current deployment..."
+        kubectl get deployment query-api -n production -o yaml > backup-deployment.yaml
+    
+    - name: Upload backup
+      uses: actions/upload-artifact@v3
+      with:
+        name: production-backup-${{ github.run_id }}
+        path: backup-deployment.yaml
+    
+    - name: Update Kubernetes deployment (Blue-Green)
+      run: |
+        # 创建新版本部署
+        kubectl set image deployment/query-api-green \
+          query-api=${{ needs.build.outputs.image-tag }} \
+          -n production
+        
+        # 等待新版本就绪
+        kubectl rollout status deployment/query-api-green -n production --timeout=10m
+        
+        # 切换流量到新版本
+        kubectl patch service query-api-service -n production \
+          -p '{"spec":{"selector":{"version":"green"}}}'
+        
+        # 等待一段时间观察
+        sleep 60
+        
+        # 如果一切正常，更新主部署
+        kubectl set image deployment/query-api \
+          query-api=${{ needs.build.outputs.image-tag }} \
+          -n production
+    
+    - name: Verify deployment
+      run: |
+        kubectl get pods -n production -l app=query-api
+        kubectl describe deployment query-api -n production
+    
+    - name: Run health checks
+      run: |
+        echo "Running health checks against production..."
+        for i in {1..5}; do
+          curl -f https://api.example.com/health || exit 1
+          sleep 10
+        done
+    
+    - name: Create release notes
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ github.ref }}
+        release_name: Release ${{ github.ref }}
+        body: |
+          ## Changes in this Release
+          - Docker image: ${{ needs.build.outputs.image-tag }}
+          - Image digest: ${{ needs.build.outputs.image-digest }}
+          
+          ## Deployment Status
+          - Staging: ✅ Deployed
+          - Production: ✅ Deployed
+        draft: false
+        prerelease: false
+
+  # 回滚机制
+  rollback:
+    name: Rollback Production
+    runs-on: ubuntu-latest
+    if: failure() && needs.deploy-production.result == 'failure'
+    needs: deploy-production
+    environment:
+      name: production-rollback
+    
+    steps:
+    - name: Configure kubectl
+      run: |
+        echo "${{ secrets.PRODUCTION_KUBECONFIG }}" | base64 -d > kubeconfig
+        export KUBECONFIG=kubeconfig
+    
+    - name: Rollback deployment
+      run: |
+        echo "Rolling back production deployment..."
+        kubectl rollout undo deployment/query-api -n production
+        kubectl rollout status deployment/query-api -n production --timeout=5m
+    
+    - name: Notify rollback
+      uses: 8398a7/action-slack@v3
+      with:
+        status: custom
+        custom_payload: |
+          {
+            text: "⚠️ Production deployment rolled back",
+            attachments: [{
+              color: 'warning',
+              text: 'The production deployment has been automatically rolled back due to failure.'
+            }]
+          }
+      env:
+        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}

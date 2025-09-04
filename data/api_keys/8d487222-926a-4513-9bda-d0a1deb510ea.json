@@ -1,0 +1,30 @@
+{
+  "id": "8d487222-926a-4513-9bda-d0a1deb510ea",
+  "name": "完整测试密钥",
+  "description": "具有所有权限的测试密钥",
+  "key_hash": "pbkdf2_sha256$100000$Fp71K8JFe6X4b3SagGOsktBkMPaNogOnJ2dnnwQqWNengIJw0wraGDhmKusPa7n5",
+  "key_prefix": "uqapi_RgnKca",
+  "status": "active",
+  "created_at": "2025-08-24T14:35:27.560943",
+  "expires_at": "2025-09-23T14:35:27.560896",
+  "last_used_at": "2025-08-24T15:07:57.433224",
+  "permissions": [
+    "admin",
+    "query:read",
+    "query:execute",
+    "config:write",
+    "config:read"
+  ],
+  "allowed_ips": null,
+  "allowed_origins": null,
+  "rate_limit": {
+    "requests_per_minute": 1000,
+    "requests_per_hour": 50000,
+    "requests_per_day": 1000000,
+    "burst_limit": 10
+  },
+  "usage_count": 9,
+  "last_ip": "127.0.0.1",
+  "last_user_agent": "curl/8.7.1",
+  "metadata": {}
+}

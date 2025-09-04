@@ -1,0 +1,1081 @@
+components:
+  examples:
+    error_authentication_error:
+      description: API密钥无效或缺失时的响应
+      summary: 认证失败错误
+      value:
+        error:
+          code: UNAUTHORIZED
+          details:
+            authentication_type: api_key
+            header: X-API-Key
+          message: 无效的API密钥
+        metadata:
+          api_version: 2.0.0
+          timestamp: '2025-08-24T22:11:02.095253'
+        request_id: req_1642951234567_error2
+        status: error
+    error_permission_error:
+      description: 用户权限不足时的响应
+      summary: 权限不足错误
+      value:
+        error:
+          code: FORBIDDEN
+          details:
+            required_permission: QUERY_EXECUTE
+            user_permissions:
+            - QUERY_READ
+            - CONFIG_READ
+          message: Execute模式需要QUERY_EXECUTE权限
+        metadata:
+          api_version: 2.0.0
+          timestamp: '2025-08-24T22:11:02.095254'
+        request_id: req_1642951234567_error3
+        status: error
+    error_server_error:
+      description: 服务器处理请求时出现内部错误
+      summary: 服务器内部错误
+      value:
+        error:
+          code: INTERNAL_SERVER_ERROR
+          details:
+            component: sql_builder
+            error_id: err_1642951234567_internal
+          message: SQL构建过程中发生内部错误
+        metadata:
+          api_version: 2.0.0
+          timestamp: '2025-08-24T22:11:02.095256'
+        request_id: req_1642951234567_error4
+        status: error
+    error_validation_error:
+      description: 请求体格式错误时的响应
+      summary: 请求验证错误
+      value:
+        error:
+          code: VALIDATION_ERROR
+          details:
+            input: null
+            type: missing
+          field: query.select.fields
+          message: query.select.fields字段不能为空
+        errors:
+        - code: VALIDATION_ERROR
+          field: query.select.fields
+          message: select.fields是必需字段
+        metadata:
+          api_version: 2.0.0
+          validation_errors_count: 1
+        request_id: req_1642951234567_error1
+        status: validation_error
+    request_complex_join:
+      description: 包含多个JOIN、GROUP BY和HAVING的复杂查询
+      summary: 复杂JOIN查询
+      value:
+        mode: dryRun
+        options:
+          optimize: true
+          preserve_formatting: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          group_by:
+            fields:
+            - u.id
+            - u.name
+          having:
+            condition:
+              field: COUNT(o.id)
+              operator: GT
+              value: 5
+          joins:
+          - 'on':
+              field: u.id
+              operator: EQ
+              value:
+                field: o.user_id
+            target:
+              alias: o
+              table: orders
+            type: LEFT
+          - 'on':
+              field: o.product_id
+              operator: EQ
+              value:
+                field: p.id
+            target:
+              alias: p
+              table: products
+            type: INNER
+          limit: 20
+          order_by:
+            fields:
+            - direction: DESC
+              field: total_amount
+          select:
+            fields:
+            - alias: user_name
+              field: u.name
+            - alias: order_count
+              field: COUNT(o.id)
+            - alias: total_amount
+              field: SUM(o.amount)
+            - alias: avg_amount
+              field: AVG(o.amount)
+          where:
+            condition:
+              conditions:
+              - field: u.active
+                operator: EQ
+                value: true
+              - field: o.created_at
+                operator: GTE
+                value: '2024-01-01'
+              type: AND
+        source_dialect: mysql
+        target_dialect: clickhouse
+    request_comprehensive_example_1:
+      description: 最简单的查询示例，选择用户基本信息
+      summary: 综合示例1：基本SELECT查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          select:
+            fields:
+            - field: id
+            - field: name
+            - field: email
+    request_comprehensive_example_2:
+      description: 包含多个WHERE条件和IN操作符的查询
+      summary: 综合示例2：带WHERE条件的查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          order_by:
+            fields:
+            - direction: DESC
+              field: u.created_at
+          pagination:
+            limit: 20
+            offset: 0
+          select:
+            fields:
+            - field: id
+            - field: name
+            - field: status
+            - field: created_at
+          where:
+            condition:
+              conditions:
+              - field: u.status
+                operator: IN
+                value:
+                - active
+                - pending
+              - field: u.created_at
+                operator: GT
+                value: '2024-01-01'
+              operator: AND
+    request_comprehensive_example_3:
+      description: 用户和订单的内连接查询（使用新的简化JOIN格式）
+      summary: 综合示例3：简单JOIN查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          joins:
+          - 'on':
+              field: u.id
+              operator: EQ
+              value:
+                field: o.user_id
+            target:
+              alias: o
+              table: orders
+            type: INNER
+          order_by:
+            fields:
+            - direction: DESC
+              field: o.order_date
+          select:
+            fields:
+            - alias: user_name
+              field: u.name
+            - alias: order_id
+              field: o.id
+            - field: o.total_amount
+            - field: o.order_date
+          where:
+            condition:
+              field: o.order_date
+              operator: GTE
+              value: '2024-01-01'
+    request_comprehensive_example_4:
+      description: 用户、订单、产品三表连接的复杂查询
+      summary: 综合示例4：多表JOIN查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          joins:
+          - 'on':
+              field: u.id
+              operator: EQ
+              value:
+                field: o.user_id
+            target:
+              alias: o
+              table: orders
+            type: INNER
+          - 'on':
+              field: o.id
+              operator: EQ
+              value:
+                field: oi.order_id
+            target:
+              alias: oi
+              table: order_items
+            type: INNER
+          - 'on':
+              field: oi.product_id
+              operator: EQ
+              value:
+                field: p.id
+            target:
+              alias: p
+              table: products
+            type: LEFT
+          order_by:
+            fields:
+            - direction: DESC
+              field: o.order_date
+            - direction: DESC
+              field: line_total
+          select:
+            fields:
+            - alias: customer_name
+              field: u.name
+            - alias: order_id
+              field: o.id
+            - alias: product_name
+              field: p.name
+            - field: oi.quantity
+            - alias: unit_price
+              field: oi.price
+            - alias: line_total
+              field: (oi.quantity * oi.price)
+          where:
+            condition:
+              conditions:
+              - field: o.order_date
+                operator: BETWEEN
+                value:
+                - '2024-01-01'
+                - '2024-12-31'
+              - field: oi.quantity
+                operator: GT
+                value: 0
+              operator: AND
+    request_comprehensive_example_5:
+      description: 按类别统计订单，包含GROUP BY和HAVING条件
+      summary: 综合示例5：聚合查询与HAVING子句
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: o
+              table: orders
+          group_by:
+            fields:
+            - p.category
+          having:
+            condition:
+              conditions:
+              - field: COUNT(DISTINCT o.id)
+                operator: GT
+                value: 10
+              - field: SUM(oi.quantity * oi.price)
+                operator: GTE
+                value: 1000.0
+              operator: AND
+          joins:
+          - 'on':
+              field: o.id
+              operator: EQ
+              value:
+                field: oi.order_id
+            target:
+              alias: oi
+              table: order_items
+            type: INNER
+          - 'on':
+              field: oi.product_id
+              operator: EQ
+              value:
+                field: p.id
+            target:
+              alias: p
+              table: products
+            type: INNER
+          order_by:
+            fields:
+            - direction: DESC
+              field: total_revenue
+          select:
+            fields:
+            - field: p.category
+            - alias: order_count
+              field: COUNT(DISTINCT o.id)
+            - alias: total_quantity
+              field: SUM(oi.quantity)
+            - alias: avg_price
+              field: AVG(oi.price)
+            - alias: total_revenue
+              field: SUM(oi.quantity * oi.price)
+          where:
+            condition:
+              field: o.order_date
+              operator: GTE
+              value: '2024-01-01'
+    request_comprehensive_example_6:
+      description: 包含深度嵌套逻辑条件的查询
+      summary: 综合示例6：复杂嵌套条件组
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          order_by:
+            fields:
+            - direction: DESC
+              field: u.vip_level
+            - direction: DESC
+              field: u.total_spent
+          select:
+            fields:
+            - field: u.id
+            - field: u.name
+            - field: u.email
+            - field: u.status
+            - field: u.vip_level
+          where:
+            condition:
+              conditions:
+              - conditions:
+                - field: u.status
+                  operator: EQ
+                  value: active
+                - field: u.last_login
+                  operator: GTE
+                  value: '2024-01-01'
+                operator: AND
+              - conditions:
+                - field: u.vip_level
+                  operator: IN
+                  value:
+                  - gold
+                  - platinum
+                  - diamond
+                - conditions:
+                  - field: u.total_spent
+                    operator: GTE
+                    value: 1000.0
+                  - field: u.referral_count
+                    operator: GTE
+                    value: 5
+                  operator: OR
+                operator: AND
+              operator: OR
+    request_comprehensive_example_7:
+      description: 使用Common Table Expression的查询
+      summary: 综合示例7：简单CTE查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: au
+              table: active_users
+          group_by:
+            fields:
+            - au.id
+            - au.name
+            - au.email
+          joins:
+          - 'on':
+              field: au.id
+              operator: EQ
+              value:
+                field: o.user_id
+            target:
+              alias: o
+              table: orders
+            type: LEFT
+          order_by:
+            fields:
+            - direction: DESC
+              field: order_count
+          select:
+            fields:
+            - field: au.id
+            - field: au.name
+            - field: au.email
+            - alias: order_count
+              field: COUNT(o.id)
+          with_clause:
+            ctes:
+            - name: active_users
+              query: SELECT id, name, email FROM users WHERE status = 'active'
+              recursive: false
+    request_comprehensive_example_8:
+      description: 使用多个相互引用的CTE构建复杂查询
+      summary: 综合示例8：多个CTE的复杂查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: hvc
+              table: high_value_customers
+          joins:
+          - 'on':
+              field: hvc.user_id
+              operator: EQ
+              value:
+                field: u.id
+            target:
+              alias: u
+              table: users
+            type: INNER
+          order_by:
+            fields:
+            - direction: DESC
+              field: hvc.total_spent
+          select:
+            fields:
+            - alias: customer_name
+              field: u.name
+            - field: u.email
+            - field: hvc.order_count
+            - field: hvc.total_spent
+            - field: u.vip_level
+            - alias: avg_order_value
+              field: (hvc.total_spent / hvc.order_count)
+          where:
+            condition:
+              field: u.status
+              operator: EQ
+              value: active
+          with_clause:
+            ctes:
+            - name: user_stats
+              query: SELECT user_id, COUNT(*) as order_count, SUM(total_amount) as
+                total_spent FROM orders WHERE order_date >= '2024-01-01' GROUP BY
+                user_id
+              recursive: false
+            - name: high_value_customers
+              query: SELECT us.user_id, us.order_count, us.total_spent FROM user_stats
+                us WHERE us.total_spent >= 1000 AND us.order_count >= 5
+              recursive: false
+    request_comprehensive_example_9:
+      description: 综合所有功能的最复杂查询示例
+      summary: 综合示例9：终极复杂查询
+      value:
+        data_source: mysql_main
+        dry_run: true
+        query:
+          from_clause:
+            source:
+              alias: uc
+              table: user_categories
+          group_by:
+            fields:
+            - uc.user_id
+            - uc.name
+            - uc.email
+            - uc.vip_level
+            - uc.spending_category
+          having:
+            condition:
+              conditions:
+              - field: SUM(o.total_amount)
+                operator: IS_NULL
+                value: null
+              - field: SUM(o.total_amount)
+                operator: GTE
+                value: 500.0
+              operator: OR
+          joins:
+          - 'on':
+              field: uc.user_id
+              operator: EQ
+              value:
+                field: o.user_id
+            target:
+              alias: o
+              table: orders
+            type: LEFT
+          - 'on':
+              field: o.id
+              operator: EQ
+              value:
+                field: oi.order_id
+            target:
+              alias: oi
+              table: order_items
+            type: LEFT
+          - 'on':
+              field: oi.product_id
+              operator: EQ
+              value:
+                field: p.id
+            target:
+              alias: p
+              table: products
+            type: LEFT
+          order_by:
+            fields:
+            - direction: DESC
+              field: lifetime_value
+            - direction: DESC
+              field: total_orders
+            - direction: ASC
+              field: uc.name
+          pagination:
+            limit: 50
+            offset: 0
+          select:
+            fields:
+            - alias: customer_name
+              field: uc.name
+            - field: uc.email
+            - field: uc.vip_level
+            - field: uc.spending_category
+            - alias: total_orders
+              field: COUNT(DISTINCT o.id)
+            - alias: total_items
+              field: SUM(oi.quantity)
+            - alias: avg_order_value
+              field: AVG(o.total_amount)
+            - alias: lifetime_value
+              field: SUM(o.total_amount)
+            - alias: categories_purchased
+              field: COUNT(DISTINCT p.category)
+            - alias: last_order_date
+              field: MAX(o.order_date)
+          where:
+            condition:
+              conditions:
+              - conditions:
+                - field: uc.spending_category
+                  operator: IN
+                  value:
+                  - high_spender
+                  - medium_spender
+                - field: uc.vip_level
+                  operator: IN
+                  value:
+                  - gold
+                  - platinum
+                  - diamond
+                operator: OR
+              - conditions:
+                - field: o.order_date
+                  operator: IS_NULL
+                  value: null
+                - field: o.order_date
+                  operator: GTE
+                  value: '2024-01-01'
+                operator: OR
+              operator: AND
+          with_clause:
+            ctes:
+            - name: monthly_stats
+              query: SELECT DATE_FORMAT(order_date, '%Y-%m') as order_month, user_id,
+                COUNT(*) as monthly_orders, SUM(total_amount) as monthly_revenue FROM
+                orders WHERE order_date >= '2024-01-01' GROUP BY DATE_FORMAT(order_date,
+                '%Y-%m'), user_id
+              recursive: false
+            - name: user_categories
+              query: SELECT u.id as user_id, u.name, u.email, u.vip_level, CASE WHEN
+                AVG(ms.monthly_revenue) >= 500 THEN 'high_spender' WHEN AVG(ms.monthly_revenue)
+                >= 200 THEN 'medium_spender' ELSE 'low_spender' END as spending_category
+                FROM users u LEFT JOIN monthly_stats ms ON u.id = ms.user_id WHERE
+                u.status = 'active' GROUP BY u.id, u.name, u.email, u.vip_level
+              recursive: false
+        timeout_seconds: 60
+    request_simple_select:
+      description: 基础的SELECT查询，包含WHERE条件和排序
+      summary: 简单SELECT查询
+      value:
+        mode: dryRun
+        options:
+          optimize: true
+          validate_syntax: true
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          limit: 10
+          order_by:
+            fields:
+            - direction: ASC
+              field: u.name
+          select:
+            fields:
+            - field: id
+            - alias: user_name
+              field: name
+            - field: email
+            - field: created_at
+          where:
+            condition:
+              field: u.active
+              operator: EQ
+              value: true
+        target_dialect: mysql
+    request_subquery_example:
+      description: 包含子查询的复杂查询
+      summary: 子查询示例
+      value:
+        mode: validate
+        query:
+          from_clause:
+            source:
+              alias: u
+              table: users
+          joins:
+          - 'on':
+              field: u.id
+              operator: EQ
+              value:
+                field: latest_order.user_id
+            target:
+              alias: latest_order
+              subquery:
+                from_clause:
+                  source:
+                    table: orders
+                group_by:
+                  fields:
+                  - user_id
+                select:
+                  fields:
+                  - field: user_id
+                  - alias: order_date
+                    field: MAX(created_at)
+            type: LEFT
+          select:
+            fields:
+            - field: u.name
+            - field: u.email
+            - field: latest_order.order_date
+          where:
+            condition:
+              field: u.id
+              operator: IN
+              value:
+                subquery:
+                  from_clause:
+                    source:
+                      table: orders
+                  select:
+                    fields:
+                    - field: user_id
+                  where:
+                    condition:
+                      field: amount
+                      operator: GT
+                      value: 100
+        target_dialect: mysql
+    request_validation_example:
+      description: 使用validate模式验证查询有效性
+      summary: 验证模式请求
+      value:
+        mode: validate
+        options:
+          check_table_existence: false
+          strict_mode: true
+        query:
+          from_clause:
+            source:
+              table: users
+          select:
+            fields:
+            - field: id
+            - field: name
+        target_dialect: standard
+    request_window_functions:
+      description: 使用窗口函数进行排名和分析的查询
+      summary: 窗口函数查询
+      value:
+        mode: dryRun
+        query:
+          from_clause:
+            source:
+              alias: e
+              table: employees
+          order_by:
+            fields:
+            - direction: ASC
+              field: department
+            - direction: ASC
+              field: salary_rank
+          select:
+            fields:
+            - field: department
+            - field: employee_name
+            - field: salary
+            - alias: salary_rank
+              field: RANK()
+              window:
+                order_by:
+                - direction: DESC
+                  field: salary
+                partition_by:
+                - department
+            - alias: dept_avg_salary
+              field: AVG(salary)
+              window:
+                partition_by:
+                - department
+          where:
+            condition:
+              field: e.active
+              operator: EQ
+              value: true
+        target_dialect: postgresql
+    response_successful_dry_run:
+      description: dryRun模式的成功响应，包含生成的SQL
+      summary: 成功的dryRun响应
+      value:
+        metadata:
+          api_version: 2.0.0
+          server_info: Universal Query API v2.0.0
+          target_dialect: mysql
+          timestamp: '2025-08-24T22:11:02.095248'
+        mode: dryRun
+        processing_time: 0.045
+        request_id: req_1642951234567_abc123
+        sql_result:
+          dialect: mysql
+          estimated_complexity: low
+          parameters:
+          - true
+          sql: SELECT u.id, u.name AS user_name, u.email, u.created_at FROM users
+            u WHERE u.active = ? ORDER BY u.name ASC LIMIT 10
+          tables_referenced:
+          - users
+          translation_applied: false
+          translation_warnings: []
+        status: success
+    response_successful_validation:
+      description: validate模式的成功响应
+      summary: 成功的验证响应
+      value:
+        metadata:
+          api_version: 2.0.0
+          server_info: Universal Query API v2.0.0
+          target_dialect: standard
+        mode: validate
+        processing_time: 0.023
+        request_id: req_1642951234567_def456
+        status: success
+        validation_result:
+          errors: []
+          is_valid: true
+          semantic_valid: true
+          syntax_valid: true
+          warnings:
+          - 建议为大型表添加WHERE条件以提升查询性能
+    response_translation_applied:
+      description: 包含MySQL到ClickHouse方言转换的响应
+      summary: 方言转换响应
+      value:
+        metadata:
+          api_version: 2.0.0
+          server_info: Universal Query API v2.0.0
+          source_dialect: mysql
+          target_dialect: clickhouse
+        mode: dryRun
+        processing_time: 0.089
+        request_id: req_1642951234567_ghi789
+        sql_result:
+          dialect: clickhouse
+          estimated_complexity: medium
+          parameters: []
+          sql: SELECT u.id, u.name AS user_name, COUNT(o.id) AS order_count FROM users
+            u LEFT JOIN orders o ON u.id = o.user_id WHERE u.active = 1 GROUP BY u.id,
+            u.name HAVING COUNT(o.id) > 5 ORDER BY order_count DESC
+          tables_referenced:
+          - users
+          - orders
+          translation_applied: true
+          translation_warnings:
+          - ClickHouse建议在GROUP BY中包含所有SELECT的非聚合字段
+          - 布尔值被转换为整数类型(1/0)
+        status: success
+    response_validation_failed:
+      description: 包含验证错误的响应
+      summary: 验证失败响应
+      value:
+        metadata:
+          api_version: 2.0.0
+          server_info: Universal Query API v2.0.0
+          target_dialect: mysql
+        mode: validate
+        processing_time: 0.015
+        request_id: req_1642951234567_jkl012
+        status: validation_failed
+        validation_result:
+          errors:
+          - SELECT语句缺少必需的字段列表
+          - FROM子句中的表名不能为空
+          is_valid: false
+          semantic_valid: false
+          syntax_valid: false
+          warnings: []
+  securitySchemes:
+    APIKeyAuth:
+      description: API密钥认证。请在请求头中添加 X-API-Key 字段。
+      in: header
+      name: X-API-Key
+      type: apiKey
+    BearerAuth:
+      bearerFormat: JWT
+      description: JWT Bearer令牌认证（未来支持）。
+      scheme: bearer
+      type: http
+externalDocs:
+  description: Universal Query API完整文档
+  url: https://docs.universalqueryapi.com
+info:
+  contact:
+    email: support@universalqueryapi.com
+    name: Universal Query API Team
+    url: https://github.com/universalqueryapi/api
+  description: "\n# Universal Query API v2.0\n\n**Universal Query API** 是一个强大的统一查询接口，支持多种数据库方言转换和复杂SQL构建。\n\
+    \n## \U0001F680 核心特性\n\n### 查询构建\n- **结构化查询模型**: 使用JSON结构描述复杂SQL查询\n- **支持复杂语法**:\
+    \ JOIN、子查询、CTE、窗口函数等高级特性  \n- **类型安全**: 基于Pydantic的强类型验证\n\n### 方言转换\n- **多数据库支持**:\
+    \ MySQL、ClickHouse、PostgreSQL、SQLite等\n- **智能转换**: 自动处理方言差异和函数映射\n- **语法适配**:\
+    \ 针对不同数据库优化生成的SQL\n\n### 执行模式\n1. **dryRun**: 生成SQL语句，不执行查询（推荐用于验证）\n2. **validate**:\
+    \ 验证查询有效性和语法正确性\n3. **execute**: 执行查询并返回结果（未来版本支持）\n\n## \U0001F4DA 综合示例\n\n本API提供从简单到复杂的9个完整示例：\n\
+    \n1. **基本SELECT查询** - 最简单的查询示例\n2. **带WHERE条件的查询** - 包含多个条件和IN操作符\n3. **简单JOIN查询**\
+    \ - 两表内连接（使用新的简化JOIN格式）\n4. **多表JOIN查询** - 三表连接的复杂查询\n5. **聚合查询与HAVING** - GROUP\
+    \ BY和HAVING条件的统计查询\n6. **复杂嵌套条件组** - 深度嵌套的逻辑条件\n7. **简单CTE查询** - Common Table\
+    \ Expression基础用法\n8. **多个CTE的复杂查询** - 相互引用的多个CTE\n9. **终极复杂查询** - 综合所有功能的最复杂示例\n\
+    \n## \U0001F512 认证说明\n\n大部分API端点需要有效的API密钥。请在请求头中添加：\n\n```\nX-API-Key: your-api-key-here\n\
+    ```\n\n测试端点 `/api/v1/query-no-auth` 不需要认证，可用于开发和测试。\n\n## \U0001F4CA 支持的数据库方言\n\
+    \n| 数据库 | 方言标识 | 版本支持 | 特殊功能 |\n|--------|----------|----------|----------|\n\
+    | MySQL | `mysql` | 8.0+ | JSON函数、CTE |\n| ClickHouse | `clickhouse` | 21.0+ |\
+    \ 数组函数、物化视图 |\n| PostgreSQL | `postgresql` | 12.0+ | 高级SQL特性 |\n| SQLite | `sqlite`\
+    \ | 3.35+ | 轻量级部署 |\n\n## ⚡ 使用建议\n\n1. **开发阶段**: 使用 `dryRun` 模式验证SQL生成\n2. **测试阶段**:\
+    \ 使用 `validate` 模式检查语法\n3. **生产环境**: 合理设置超时时间和缓存TTL\n4. **性能优化**: 使用适当的 WHERE\
+    \ 条件和索引\n\n## \U0001F6E0️ 开发工具\n\n- **Swagger UI**: http://localhost:8001/docs\
+    \ - 交互式API文档\n- **ReDoc**: http://localhost:8001/redoc - 美观的文档展示\n- **健康检查**:\
+    \ http://localhost:8001/api/v1/health\n"
+  license:
+    name: MIT License
+    url: https://opensource.org/licenses/MIT
+  title: Universal Query API
+  version: 2.0.0
+openapi: 3.1.0
+paths:
+  /api/v1/health:
+    get:
+      description: 健康检查端点
+      operationId: health_check_api_v1_health_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '400': &id001
+          content:
+            application/json:
+              example:
+                error:
+                  code: BAD_REQUEST
+                  details:
+                    issue: 缺少必需的查询对象
+                    parameter: query
+                  message: 请求参数不正确
+                metadata:
+                  api_version: 2.0.0
+                  timestamp: '2024-01-23T10:30:00Z'
+                request_id: req_123456789
+                status: error
+          description: 请求参数错误
+        '401': &id002
+          content:
+            application/json:
+              example:
+                error:
+                  code: UNAUTHORIZED
+                  details:
+                    authentication_type: api_key
+                  message: 无效的API密钥
+                metadata:
+                  api_version: 2.0.0
+                  timestamp: '2024-01-23T10:30:00Z'
+                request_id: req_123456789
+                status: error
+          description: 认证失败
+        '403': &id003
+          content:
+            application/json:
+              example:
+                error:
+                  code: FORBIDDEN
+                  details:
+                    required_permission: QUERY_EXECUTE
+                  message: 权限不足，无法执行该操作
+                metadata:
+                  api_version: 2.0.0
+                  timestamp: '2024-01-23T10:30:00Z'
+                request_id: req_123456789
+                status: error
+          description: 权限不足
+        '422': &id004
+          content:
+            application/json:
+              example:
+                error:
+                  code: VALIDATION_ERROR
+                  details:
+                    input: null
+                    type: missing
+                  field: query.select.fields
+                  message: 查询对象验证失败
+                errors:
+                - code: VALIDATION_ERROR
+                  field: query.select.fields
+                  message: select.fields不能为空
+                metadata:
+                  api_version: 2.0.0
+                  validation_errors_count: 1
+                request_id: req_123456789
+                status: validation_error
+          description: 数据验证错误
+        '500': &id005
+          content:
+            application/json:
+              example:
+                error:
+                  code: INTERNAL_SERVER_ERROR
+                  details:
+                    error_id: err_987654321
+                  message: 服务器内部错误，请稍后重试
+                metadata:
+                  api_version: 2.0.0
+                  timestamp: '2024-01-23T10:30:00Z'
+                request_id: req_123456789
+                status: error
+          description: 服务器内部错误
+      summary: Health Check
+      tags:
+      - monitoring
+  /api/v1/query:
+    post:
+      description: 核心查询端点 - 支持dryRun、validate、execute模式
+      operationId: query_endpoint_api_v1_query_post
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '422': *id004
+        '500': *id005
+      summary: Query Endpoint
+      tags:
+      - query
+  /api/v1/query-no-auth:
+    post:
+      description: 无认证查询端点 - 用于测试和开发
+      operationId: query_no_auth_api_v1_query_no_auth_post
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '422': *id004
+        '500': *id005
+      summary: Query No Auth
+      tags:
+      - query
+  /api/v1/stats:
+    get:
+      description: 获取API使用统计
+      operationId: get_stats_api_v1_stats_get
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: {}
+          description: Successful Response
+        '400': *id001
+        '401': *id002
+        '403': *id003
+        '422': *id004
+        '500': *id005
+      summary: Get Stats
+      tags:
+      - monitoring
+security:
+- APIKeyAuth: []
+servers:
+- description: Development server (当前测试环境)
+  url: http://localhost:8001
+- description: Production server
+  url: https://api.example.com
+tags:
+- description: '**根端点** - API基本信息和状态查询'
+  name: root
+- description: '**查询接口** - 核心查询功能，支持dryRun、validate、execute模式'
+  name: query
+- description: '**配置管理** - 数据源配置、系统状态和验证功能'
+  name: configuration
+- description: '**认证管理** - API密钥生成、管理和权限控制'
+  name: authentication
+- description: '**监控指标** - 性能统计、健康检查和系统监控'
+  name: monitoring
+- description: '**管理功能** - 高级管理和运维功能（需要管理员权限）'
+  name: admin
+x-api-version: 2.0.0
+x-generator: Universal Query API OpenAPI Generator
